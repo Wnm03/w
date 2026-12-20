@@ -4,7 +4,8 @@
 // - Key cadangan disimpan TERPISAH dari data utama (tidak ikut backup/Drive/Sheets):
 //   terenkripsi bila PIN aktif (kw_aibk_enc), apa adanya bila PIN tidak aktif (kw_aibk_nopin) — sama seperti key utama.
 // - Error 400 biasa TIDAK memicu pindah (data tidak dikirim sia-sia ke provider lain).
-// - Fitur yang butuh pencarian web hanya dilayani provider berkemampuan webSearch (Claude/Gemini).
+// - Fitur yang butuh pencarian web hanya dilayani provider berkemampuan webSearch. S3571: kini SEMUA provider (Claude/Gemini
+//   bawaan; ChatGPT/Groq/OpenRouter lewat modules/ai/ai-web-search.js), jadi limit Gemini tak lagi memutus fitur Cek Update via AI.
 const AIFailover = {
   COOLDOWN_MS: 5 * 60 * 1000,
   STORAGE_ENC: 'kw_aibk_enc',
@@ -12,9 +13,9 @@ const AIFailover = {
   PROVIDERS: {
     claude: { label: 'Claude', webSearch: true, tools: false, compat: false, keyUrl: 'https://console.anthropic.com', keyPh: 'sk-ant-...' },
     gemini: { label: 'Gemini', webSearch: true, tools: false, compat: false, keyUrl: 'https://aistudio.google.com/apikey', keyPh: 'AIza...' },
-    openai: { label: 'ChatGPT', webSearch: false, tools: true, compat: true, url: 'https://api.openai.com/v1/chat/completions', model: 'gpt-5-mini', keyUrl: 'https://platform.openai.com/api-keys', keyPh: 'sk-...' },
-    groq: { label: 'Groq', webSearch: false, tools: true, compat: true, url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile', keyUrl: 'https://console.groq.com/keys', keyPh: 'gsk_...' },
-    openrouter: { label: 'OpenRouter', webSearch: false, tools: true, compat: true, url: 'https://openrouter.ai/api/v1/chat/completions', model: 'meta-llama/llama-3.3-70b-instruct:free', keyUrl: 'https://openrouter.ai/keys', keyPh: 'sk-or-...' },
+    openai: { label: 'ChatGPT', webSearch: true, tools: true, compat: true, url: 'https://api.openai.com/v1/chat/completions', model: 'gpt-5-mini', keyUrl: 'https://platform.openai.com/api-keys', keyPh: 'sk-...' },
+    groq: { label: 'Groq', webSearch: true, webNote: 'via model groq/compound-mini', tools: true, compat: true, url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile', keyUrl: 'https://console.groq.com/keys', keyPh: 'gsk_...' },
+    openrouter: { label: 'OpenRouter', webSearch: true, webNote: 'pencarian dipotong dari kredit, walau model :free', tools: true, compat: true, url: 'https://openrouter.ai/api/v1/chat/completions', model: 'meta-llama/llama-3.3-70b-instruct:free', keyUrl: 'https://openrouter.ai/keys', keyPh: 'sk-or-...' },
   },
   DEFAULT_ORDER: ['gemini', 'groq', 'openrouter', 'claude', 'openai'],
   _keys: {}, // provider -> key (khusus NON-utama; key utama tetap di D.profile.apiKey)
@@ -143,8 +144,10 @@ const AIFailover = {
   // callOne(provider, key) -> {ok,text,...} | {ok:false,errMsg,status}. opts.webSearch = fitur butuh web.
   // Hasil sukses dari provider selain utama diberi {via, primary, fellBack:true}.
   async run(primary, primaryKey, callOne, opts) {
-    if (!AIFailover.enabled()) return callOne(primary, primaryKey);
     const web = !!(opts && opts.webSearch);
+    // Cek referensi (webSearch) tidak mengirim data keuangan -> tidak menunggu saklar Cadangan otomatis: langsung coba semua provider yang punya key.
+    // Chat/saran (membawa data keuangan) tetap hanya berpindah provider bila saklar menyala.
+    if (!AIFailover.enabled() && !web) return callOne(primary, primaryKey);
     const list = [];
     if (primaryKey) list.push({ p: primary, key: primaryKey });
     AIFailover.order().forEach(p => {

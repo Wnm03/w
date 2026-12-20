@@ -39,6 +39,8 @@ test('S3438b: confirmChatAction diketuk dua kali → handler dijalankan sekali',
   let n = 0;
   const c = vm.createContext({ console, _pendingChatActions: { a1: { type: 't', data: {} } }, escapeHtml: String, toast() {},
     document: { getElementById: () => ({ innerHTML: '' }) }, CHAT_ACTION_HANDLERS: { t: async () => { n++; await new Promise((r) => setTimeout(r, 5)); return 'ok'; } } });
+  c.D = {}; c.save = () => true;
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'modules', 'ai', 'chat-action-undo.js'), 'utf8'), c);
   vm.runInContext(slice('async function confirmChatAction', '// S2853: konfirmasi semua') + ';this.f=confirmChatAction;', c);
   await Promise.all([c.f('a1'), c.f('a1')]);
   assert.equal(n, 1);

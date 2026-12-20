@@ -27,7 +27,9 @@ test('S2252 GROUP_B residency manifest is complete and measurable', () => {
   // S3443/S3444: +1 modules/ai/ai-chat-steps-ui.js (UI baris langkah + Stop, modul baru supaya ai-chat.js tidak membesar); 357 -> 358.
   // S3445b: +1 modules/shared/recovery-panel.js (panel pemulihan data); 358 -> 359.
   // S3441: +1 modules/ai/ai-read-tools-extra2.js (alat baca gelombang 2); 359 -> 360.
-  assert.equal(files.length, 360, 'GROUP_B count changed; refresh Bundle-B residency audit before changing residency');
+  // S3571: +1 modules/ai/ai-web-search.js (pencarian web ChatGPT/Groq/OpenRouter); 360 -> 361.
+  // S3572b: +1 modules/ai/chat-action-undo.js (tombol Batalkan aksi chat); 361 -> 362.
+  assert.equal(files.length, 362, 'GROUP_B count changed; refresh Bundle-B residency audit before changing residency');
   const missing = files.filter(f => !fs.existsSync(path.join(root, f)));
   assert.deepEqual(missing, [], 'GROUP_B source missing');
   const bytes = files.reduce((n, f) => n + fs.statSync(path.join(root, f)).size, 0);

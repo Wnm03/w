@@ -1,0 +1,5 @@
+PATCH KUMULATIF S3573 (basis = w-main + PATCH-S3571; menggantikan PATCH-S3572; build -> 3578)
+TERAPKAN: salin semua file di zip ini menimpa file yang sama (awalan folder w-main/).
+HAPUS: tidak ada.
+ISI: (a) cek referensi (webSearch) tak menunggu saklar Cadangan otomatis; (b) tombol "Batalkan" aksi chat AI (modules/ai/chat-action-undo.js, baru);
+(c) aksi chat edit_transaksi & delete_transaksi (hanya transaksi polos tanpa tautan; ambigu/bertaut ditolak).

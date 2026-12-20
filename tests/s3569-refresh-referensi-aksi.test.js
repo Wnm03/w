@@ -46,7 +46,7 @@ test('terdaftar di label, handler, form Edit (select jenis), ringkasan kartu', (
 });
 test('prompt chat mendaftarkan tipe + penjelasan; setiap tipe punya label & handler & form Edit', () => {
   const src = read('ai-chat.js');
-  assert.ok(/\|add_stok_cobek\|refresh_referensi>/.test(src));
+  assert.ok(/\|add_stok_cobek\|refresh_referensi\|edit_transaksi\|delete_transaksi>/.test(src)); // S3573: +edit_transaksi, +delete_transaksi
   assert.ok(/• refresh_referensi: \{jenis:"emas_zakat"\|"bbm"\}/.test(src));
   const c = makeCtx();
   Object.keys(c.H).forEach((t) => { assert.ok(c.L[t], 'label ' + t); assert.ok(c.E[t], 'edit ' + t); });

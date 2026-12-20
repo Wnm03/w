@@ -120,8 +120,8 @@ if(location.hostname==='localhost'||location.hostname==='127.0.0.1')return true;
 }catch(e){ /* anggap bukan dev mode kalau gagal deteksi */ }
 return false;
 }
-const APP_BUILD_VERSION = 's3570-ai-agen-refresh-referensi-3570';
-const PRODUCTION_BUILD_SYNCED_VERSION = 's3570-ai-agen-refresh-referensi-3570';
+const APP_BUILD_VERSION = 's3571-referensi-ai-multi-provider-3578';
+const PRODUCTION_BUILD_SYNCED_VERSION = 's3571-referensi-ai-multi-provider-3578';
 let D = {
 schemaVersion:SCHEMA_VERSION,
 transactions:[],cobek:[],products:[],produsen:[],cobekKategori:JSON.parse(JSON.stringify(DEFAULT_COBEK_KATEGORI)),targets:[],eduFunds:[],reminders:[],bills:[],billsArchive:[],inventoryTransfers:[],productMovementOverride:{},purchaseOrders:[],purchaseQuotes:[],productStockCorrections:[],

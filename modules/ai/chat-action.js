@@ -29,6 +29,8 @@ case 'add_stok_cobek':return `${data.productName||'Produk'} +${Number(data.qty)|
 case 'add_servis':return `${data.item||'Servis'} — ${data.vehicleName||'kendaraan'} — ${fmtFull(Number(data.cost)||0)}`;
 case 'add_target':return `${data.name||'Target'} — target ${fmtFull(Number(data.amount)||0)}`;
 case 'refresh_referensi':return data.jenis==='bbm'?'Cek harga BBM terbaru (hasil jadi draf, tidak langsung disimpan)':'Cek harga emas, nisab & zakat fitrah terbaru (hasil jadi draf, tidak langsung disimpan)';
+case 'edit_transaksi':return `Ubah transaksi${data.matchAmount?' '+fmtFull(Number(data.matchAmount)||0):''}${data.matchDate?' '+data.matchDate:''}${data.matchNote?' ('+data.matchNote+')':''} → ${[data.amount?'nominal '+fmtFull(Number(data.amount)||0):'',data.category?'kategori '+data.category:'',data.note?'catatan "'+data.note+'"':'',data.date?'tanggal '+data.date:'',data.accountName?'akun '+data.accountName:''].filter(Boolean).join(', ')||'-'}`;
+case 'delete_transaksi':return `Hapus transaksi${data.matchAmount?' '+fmtFull(Number(data.matchAmount)||0):''}${data.matchDate?' '+data.matchDate:''}${data.matchNote?' ('+data.matchNote+')':''}${data.matchCategory?' · '+data.matchCategory:''}`;
 case 'add_catatan_anak':return `"${data.text||''}"`;
 case 'add_wishlist':return `${data.name||'Barang'} — ${fmtFull(Number(data.price)||0)}${data.cat==='kebutuhan'?' · 🛠️ Kebutuhan':' · ✨ Keinginan'}`;
 default:return JSON.stringify(data);

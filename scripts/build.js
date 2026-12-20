@@ -350,9 +350,11 @@ const GROUP_B = [
   'modules/ai/ai-read-tools-extra.js', // S3440: alat baca gelombang 1 (kas, investasi, dana darurat, zakat/pajak); saklar aiExtraTools
   'modules/ai/ai-read-tools-extra2.js', // S3441: alat baca gelombang 2 (kendaraan, BBM, servis, renovasi); saklar aiExtraTools yang sama
   'modules/ai/ai-write-proposals.js', // S3438: alat propose_action (tidak menulis; hanya usulan -> kartu konfirmasi)
+  'modules/ai/chat-action-undo.js', // S3572b: tombol Batalkan untuk aksi chat AI (snapshot koleksi D yang berubah; LIFO)
   'modules/ai/ai-tool-loop.js', // S3434: loop function-calling generik
   'modules/ai/ai-failover.js', // S3435: failover antar provider AI + key cadangan
   'modules/ai/ai-tool-limits.js', // S3439: timeout jaringan, galat ramah, diagnosis lokal (setelah ai-tool-loop, sebelum penyedia)
+  'modules/ai/ai-web-search.js', // S3571: pencarian web ChatGPT/Groq/OpenRouter (Responses web_search, groq/compound-mini, openrouter:web_search) untuk fitur Cek Update via AI
   'modules/ai/ai-agent-providers.js', // S3437: loop alat Claude/Gemini (saklar aiAgentV2, default mati)
   'modules/ai/ai-chat-steps-ui.js', // S3443/S3444: baris langkah alat + tombol Stop (saklar aiSteps, default mati)
   'modules/self-reward/self-reward-engine.js',

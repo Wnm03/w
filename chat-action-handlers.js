@@ -3,7 +3,7 @@
 // Isi: MODULE_FEATURES_VERSION (konstanta versi, dicek sinkron oleh diagnostik-versi.js) + CHAT_ACTION_LABELS (label tombol usul per tipe aksi) + CHAT_ACTION_HANDLERS (eksekusi nyata tiap tipe aksi ke D.*, dipanggil dari chat-action.js via chatActionInnerHTML/extractChatAction) + CHAT_ACTION_EDIT_FIELDS (skema field utk form edit usulan sebelum dieksekusi).
 // PENTING: dimuat di GROUP_A build.js, tepat di posisi lama features-budget-laporan-carnotes-pelanggan.js (setelah car-notes.js, sebelum edukasi-dana.js) — urutan load antar file GROUP_A jangan diubah sembarangan.
 
-const MODULE_FEATURES_VERSION='s3570-ai-agen-refresh-referensi-3570';
+const MODULE_FEATURES_VERSION='s3571-referensi-ai-multi-provider-3578';
 // S2853 — helper resolusi nama -> id untuk aksi chat. Nama yang DISEBUT tapi tidak dikenali/ambigu = error (bukan diam-diam jatuh ke akun pertama).
 function _chatResolveAccountId(name){
 const n=String(name||'').trim().toLowerCase();
@@ -70,13 +70,53 @@ return blocked;
 function _chatRefreshFinance(){
 try{if(typeof renderKekayaanBersih==='function')renderKekayaanBersih();if(typeof hitungZakatMaal==='function')hitungZakatMaal();}catch(e){void e;}
 }
-const CHAT_ACTION_LABELS={add_transaksi:'💸 Usul: Tambah Transaksi',add_tagihan:'🧾 Usul: Tambah Tagihan/Cicilan',add_servis:'🔧 Usul: Catat Servis Kendaraan',add_target:'🎯 Usul: Tambah Target Tabungan',add_catatan_anak:'👶 Usul: Catat soal Anak',add_wishlist:'📋 Usul: Tambah ke Prioritas Belanja',add_piutang:'🤝 Usul: Catat Piutang (uang dipinjamkan)',add_utang:'💳 Usul: Catat Utang (uang dipinjam)',pay_tagihan:'✅ Usul: Bayar Tagihan/Cicilan',pay_piutang:'🤝 Usul: Lunasi Piutang (uang diterima)',add_titipan:'🏦 Usul: Dana Titipan (pokok pemilik)',add_renov_proyek:'🏗️ Usul: Tambah Proyek Renovasi',add_renov_item:'🧱 Usul: Tambah Item Renovasi',add_stok_cobek:'📦 Usul: Stok Masuk Cobek/Shop',refresh_referensi:'🔍 Usul: Cek Update Harga (emas/zakat atau BBM)'};
+const CHAT_ACTION_LABELS={add_transaksi:'💸 Usul: Tambah Transaksi',add_tagihan:'🧾 Usul: Tambah Tagihan/Cicilan',add_servis:'🔧 Usul: Catat Servis Kendaraan',add_target:'🎯 Usul: Tambah Target Tabungan',add_catatan_anak:'👶 Usul: Catat soal Anak',add_wishlist:'📋 Usul: Tambah ke Prioritas Belanja',add_piutang:'🤝 Usul: Catat Piutang (uang dipinjamkan)',add_utang:'💳 Usul: Catat Utang (uang dipinjam)',pay_tagihan:'✅ Usul: Bayar Tagihan/Cicilan',pay_piutang:'🤝 Usul: Lunasi Piutang (uang diterima)',add_titipan:'🏦 Usul: Dana Titipan (pokok pemilik)',add_renov_proyek:'🏗️ Usul: Tambah Proyek Renovasi',add_renov_item:'🧱 Usul: Tambah Item Renovasi',add_stok_cobek:'📦 Usul: Stok Masuk Cobek/Shop',refresh_referensi:'🔍 Usul: Cek Update Harga (emas/zakat atau BBM)',edit_transaksi:'✏️ Usul: Ubah Transaksi',delete_transaksi:'🗑️ Usul: Hapus Transaksi'};
 // S3438 (atomisitas): save() mengembalikan false saat gagal (dan bisa melempar). Sebelumnya handler memanggil
 // `save();` tanpa cek sehingga aksi dilaporkan "tersimpan" padahal state memori sudah berubah dan tidak tersimpan.
 // Helper ini mengembalikan state yang disentuh handler lalu melempar, supaya kartu usulan menampilkan galat jujur.
 function _chatSaveOrRollback(rollback){let ok;try{ok=save();}catch(e){try{rollback();}catch(e2){void e2;}throw e;}
 if(ok===false){try{rollback();}catch(e2){void e2;}throw new Error('Gagal menyimpan (state berubah) — data dikembalikan, muat ulang lalu coba lagi');}}
+// S3573: ubah/hapus transaksi lewat chat HANYA untuk transaksi "polos" (pemasukan/pengeluaran tanpa tautan ke Renovasi/Shop/tagihan/utang/titipan/BBM/transfer dsb).
+// Transaksi bertaut punya efek berantai (piutang talangan, stok, cicilan, pasangan transfer) yang ditangani delTx/editTx di halaman Transaksi, bukan di sini.
+const _CHAT_TX_LINK_RE=/link|pair|autotx|titipan|deductionowner|renov|shop|bbm|bill|debt|piutang|partial|stock|tukang|sewa|payoff|kios/i;
+function _chatTxIsPlain(t){return !!t&&(t.type==='income'||t.type==='expense')&&!Object.keys(t).some(k=>_CHAT_TX_LINK_RE.test(k)&&t[k]!=null&&t[k]!==''&&t[k]!==false);}
+function _chatTxDesc(t){return (t.date||'-')+' '+fmtFull(Number(t.amount)||0)+' '+(t.category||'')+(t.note?' ('+t.note+')':'');}
+function _chatFindPlainTx(data){
+if(typeof _financeMutationBlockedByStaleState==='function'&&_financeMutationBlockedByStaleState())throw new Error('Data usang — muat ulang aplikasi dulu');
+const amt=Math.round(Number(data.matchAmount))||0,dt=_chatDateOrEmpty(data.matchDate),nt=String(data.matchNote||'').trim().toLowerCase(),cat=String(data.matchCategory||'').trim().toLowerCase();
+if(!amt&&!dt&&!nt&&!cat)throw new Error('Sebutkan transaksi yang dimaksud (nominal/tanggal/catatan/kategori)');
+const hit=(D.transactions||[]).filter(t=>t&&(t.type==='income'||t.type==='expense')&&(!amt||Math.round(Number(t.amount))===amt)&&(!dt||t.date===dt)&&(!nt||String(t.note||'').toLowerCase().includes(nt))&&(!cat||String(t.category||'').toLowerCase()===cat));
+if(!hit.length)throw new Error('Transaksi tidak ditemukan');
+const plain=hit.filter(_chatTxIsPlain);
+if(!plain.length)throw new Error('Transaksi itu bertaut ke fitur lain (renovasi/Shop/tagihan/utang/titipan dsb) — ubah/hapus dari halaman Transaksi supaya data terkait ikut benar');
+if(plain.length>1)throw new Error('Ada '+plain.length+' transaksi cocok: '+plain.slice(0,5).map(_chatTxDesc).join('; ')+' — sebutkan lebih spesifik (tanggal/catatan)');
+return plain[0];
+}
 const CHAT_ACTION_HANDLERS={
+edit_transaksi(data){
+const tx=_chatFindPlainTx(data);
+const patch={};
+if(data.amount!=null&&data.amount!==''){const a=Math.round(Number(data.amount));if(!a||a<=0)throw new Error('Nominal baru tidak valid');patch.amount=a;}
+if(data.category)patch.category=String(data.category);
+if(data.subcategory!=null&&data.subcategory!=='')patch.subcategory=String(data.subcategory);
+if(data.note!=null&&data.note!=='')patch.note=String(data.note);
+if(data.date){if(!_chatDateOrEmpty(data.date))throw new Error('Tanggal baru harus YYYY-MM-DD yang valid');patch.date=data.date;}
+if(data.accountName)patch.accountId=_chatResolveAccountId(data.accountName);
+if(!Object.keys(patch).length)throw new Error('Tidak ada perubahan yang diminta');
+const old=_chatTxDesc(tx),_snapTx=JSON.stringify(D.transactions||[]);
+const restore=()=>FinanceTxSOT.replaceSnapshot(JSON.parse(_snapTx));
+try{FinanceTxSOT.updateById(tx.id,patch);}catch(err){try{restore();}catch(e2){void e2;}throw err;}
+_chatSaveOrRollback(restore);refreshCurrentPage();
+return 'Transaksi '+old+' diubah menjadi '+_chatTxDesc(FinanceTxSOT.findById(tx.id)||tx);
+},
+delete_transaksi(data){
+const tx=_chatFindPlainTx(data);
+const old=_chatTxDesc(tx),_snapTx=JSON.stringify(D.transactions||[]);
+const restore=()=>FinanceTxSOT.replaceSnapshot(JSON.parse(_snapTx));
+try{if(!FinanceTxSOT.removeById(tx.id))throw new Error('Transaksi gagal dihapus');}catch(err){try{restore();}catch(e2){void e2;}throw err;}
+_chatSaveOrRollback(restore);refreshCurrentPage();
+return 'Transaksi '+old+' dihapus';
+},
 add_transaksi(data){
 const type=(data.type==='income')?'income':'expense';
 const amount=Math.round(Number(data.amount));
@@ -389,6 +429,24 @@ add_piutang:[
 {key:'date',label:'Tanggal',type:'date'},
 {key:'dueDate',label:'Jatuh Tempo (opsional)',type:'date'},
 {key:'note',label:'Catatan',type:'text'},
+],
+edit_transaksi:[
+{key:'matchAmount',label:'Transaksi lama: nominal (Rp)',type:'number'},
+{key:'matchDate',label:'Transaksi lama: tanggal',type:'date'},
+{key:'matchNote',label:'Transaksi lama: catatan memuat',type:'text'},
+{key:'matchCategory',label:'Transaksi lama: kategori',type:'text'},
+{key:'amount',label:'Nominal baru (Rp)',type:'number'},
+{key:'category',label:'Kategori baru',type:'text'},
+{key:'subcategory',label:'Subkategori baru',type:'text'},
+{key:'note',label:'Catatan baru',type:'text'},
+{key:'date',label:'Tanggal baru',type:'date'},
+{key:'accountName',label:'Akun baru',type:'text'},
+],
+delete_transaksi:[
+{key:'matchAmount',label:'Nominal transaksi (Rp)',type:'number'},
+{key:'matchDate',label:'Tanggal transaksi',type:'date'},
+{key:'matchNote',label:'Catatan memuat',type:'text'},
+{key:'matchCategory',label:'Kategori',type:'text'},
 ],
 add_utang:[
 {key:'name',label:'Nama Pemberi Utang',type:'text'},

@@ -13,9 +13,9 @@ function mk() {
 }
 const J = (x) => JSON.parse(JSON.stringify(x)); // hindari deepStrictEqual lintas realm VM
 
-test('S3438: skema alat — enum 15 tipe dari CHAT_ACTION_EDIT_FIELDS (S3569: +refresh_referensi)', () => {
+test('S3438: skema alat — enum 17 tipe dari CHAT_ACTION_EDIT_FIELDS (S3569: +refresh_referensi; S3573: +edit_transaksi, +delete_transaksi)', () => {
   const { P } = mk(); const s = J(P.neutralSpec());
-  assert.equal(s.name, 'propose_action'); assert.equal(s.parameters.properties.type.enum.length, 15);
+  assert.equal(s.name, 'propose_action'); assert.equal(s.parameters.properties.type.enum.length, 17);
 });
 test('S3438: usulan sah → menunggu_konfirmasi, D identik', () => {
   const { P, D } = mk(); const before = JSON.stringify(D);

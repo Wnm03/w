@@ -167,8 +167,8 @@ if(!pending||!el)return;
 if(pending._busy)return;
 pending._busy=true;
 try{
-const msg=await CHAT_ACTION_HANDLERS[pending.type](pending.data);
-el.innerHTML=`<div class="u-fw700">✅ Tersimpan</div><div class="u-fs13 u-t2">${escapeHtml(msg)}</div>`;
+const msg=await chatRunActionUndoable(actionId,pending.type,pending.data);
+el.innerHTML=`<div class="u-fw700">✅ Tersimpan</div><div class="u-fs13 u-t2">${escapeHtml(msg)}</div>`+chatActionUndoButton(actionId);
 toast('✅ Tersimpan dari chat AI');
 }catch(e){
 el.innerHTML=`<div class="u-fw700" style="color:#ff5050">⚠️ Gagal: ${escapeHtml(e.message||'Terjadi kesalahan')}</div>`;
@@ -187,8 +187,8 @@ const el=document.getElementById('chatAction_'+id);
 if(!pending||!el||pending._busy)continue;
 pending._busy=true;
 try{
-const msg=await CHAT_ACTION_HANDLERS[pending.type](pending.data);
-el.innerHTML=`<div class="u-fw700">✅ Tersimpan</div><div class="u-fs13 u-t2">${escapeHtml(msg)}</div>`;
+const msg=await chatRunActionUndoable(id,pending.type,pending.data);
+el.innerHTML=`<div class="u-fw700">✅ Tersimpan</div><div class="u-fs13 u-t2">${escapeHtml(msg)}</div>`+chatActionUndoButton(id);
 ok++;
 }catch(e){
 el.innerHTML=`<div class="u-fw700" style="color:#ff5050">⚠️ Gagal: ${escapeHtml(e.message||'Terjadi kesalahan')}</div>`;
@@ -467,7 +467,7 @@ PERANMU:
 - Tidak ada batas kata, tapi utamakan singkat, jelas, to the point dibanding panjang & muter-muter.
 - CATATAN DATA: beberapa bagian (kendaraan/produk shop/sparepart/aset) ditampilkan RINGKAS kalau pertanyaan user tidak spesifik menyinggung topik itu — supaya hemat. Kalau user tanya lebih detail soal salah satu topik itu, dia akan otomatis dapat versi lengkap di pertanyaan berikutnya (tidak perlu kamu minta dia ganti prompt, cukup jawab dari ringkasan yang ada, atau bilang "tanya lebih spesifik ya" kalau datanya belum cukup).
 - USUL AKSI (opsional): kalau dari obrolan JELAS user mau MENCATAT sesuatu yang konkret (bukan cuma nanya/curhat) — misal "catat aku abis beli bensin 50rb", "tambahin tagihan listrik 200rb jatuh tempo tgl 20", "servis motor kemarin ganti oli 80rb", "target nabung liburan 5jt", "catat anak udah bisa jalan hari ini", "masukin kampas rem 150rb ke wishlist/prioritas belanja" — tutup balasanmu dengan blok persis format ini (di baris baru, setelah teks normal, JANGAN taruh di tengah kalimat). Kalau user menyebut BEBERAPA item sekaligus (mis. daftar belanja, beberapa tagihan, rekap pengeluaran), buat SATU blok per item (masing-masing blok sendiri-sendiri, jangan digabung dalam satu JSON/array):
-[[ACTION]]{"type":"<salah satu: add_transaksi|add_tagihan|add_servis|add_target|add_catatan_anak|add_wishlist|add_piutang|add_utang|pay_tagihan|pay_piutang|add_titipan|add_renov_proyek|add_renov_item|add_stok_cobek|refresh_referensi>","data":{...}}[[/ACTION]]
+[[ACTION]]{"type":"<salah satu: add_transaksi|add_tagihan|add_servis|add_target|add_catatan_anak|add_wishlist|add_piutang|add_utang|pay_tagihan|pay_piutang|add_titipan|add_renov_proyek|add_renov_item|add_stok_cobek|refresh_referensi|edit_transaksi|delete_transaksi>","data":{...}}[[/ACTION]]
   Field per tipe:
   • add_transaksi: {type:"income"|"expense", amount:number, category:string, subcategory?:string, note?:string, date?:"YYYY-MM-DD", accountName?:string (nama akun PERSIS seperti di daftar akun; isi kalau user menyebut sumber uangnya, mis. "dari BRI"/"pakai cash" — kalau tidak disebut, JANGAN menebak, kosongkan), ownerName?:string (HANYA pengeluaran, nama pemilik Dana Titipan kalau uang itu titipan/talangan orang lain, mis. "home in"; sistem yang menentukan potong porsi atau talangan, kamu cukup isi namanya)}
   • add_tagihan: {name:string, amount:number, nextDue:"YYYY-MM-DD", freq?:"bulanan"|"tahunan"|"sekali", category?:string, note?:string, kind?:"tagihan"|"langganan", accountName?:string, ownerName?:string}
@@ -475,7 +475,7 @@ PERANMU:
   • add_utang: {name:string (siapa yang meminjamkan ke user), amount:number, jenis?:"kta"|"kartu_kredit"|"pinjol"|"pribadi"|"koperasi"|"lainnya", bunga?:number (%/tahun), cicilanBulanan?:number, date?:"YYYY-MM-DD", dueDate?:"YYYY-MM-DD", note?:string} — HANYA catatan utang, TIDAK membuat transaksi kas
   • add_tagihan juga menerima projectName?:string (nama proyek renovasi PERSIS seperti daftar) dan itemName?:string (item RAB proyek itu) untuk menautkan tagihan ke proyek
   • pay_tagihan: {name:string (nama tagihan/cicilan PERSIS dari daftar TAGIHAN AKTIF), date?:"YYYY-MM-DD" (tanggal bayar, default hari ini), amount?:number (HANYA utk tagihan jenis utang boleh beda dari cicilan)} — membayar tagihan lewat alur Bayar yang sama dengan tombol di aplikasi (transaksi pengeluaran + jadwal berikutnya). Tagihan yang sudah dibayar periode ini ditolak sistem
-  • pay_piutang: {name:string (nama peminjam PERSIS dari daftar PIUTANG), amount?:number (kosong = lunas penuh; isi = pelunasan sebagian), date?:"YYYY-MM-DD"} — uang diterima dari peminjam. Piutang hasil order Shop tidak bisa lewat sini
+  • pay_piutang: {name:string (nama peminjam PERSIS dari daftar PIUTANG), amount?:number (kosong = lunas penuh; isi = pelunasan sebagian), date?:"YYYY-MM-DD"} — uang diterima dari peminjam. Piutang hasil order Shop tidak bisa lewat sini  • edit_transaksi / delete_transaksi: koreksi transaksi POLOS yang sudah tercatat (pemasukan/pengeluaran biasa; yang bertaut renovasi/Shop/tagihan/utang/titipan/transfer ditolak). Sebut transaksi lama lewat matchAmount/matchDate/matchNote/matchCategory (cukup yang perlu agar unik), lalu isi hanya field baru yang diubah (amount/category/subcategory/note/date/accountName) untuk edit; delete cukup field match. Hanya bila user JELAS minta koreksi/hapus.
   • add_titipan: {ownerName:string (pemilik dana titipan; nama baru otomatis dibuat), amount:number (pokok yang dititipkan/dikomit), date?:"YYYY-MM-DD", note?:string} — kalau pemilik sudah punya pokok, nilainya DIGANTI (bukan ditambah)
   • add_renov_proyek: {name:string, rab?:number, klien?:string, lokasi?:string, note?:string, dana?:"pribadi"|"klien"}
   • add_renov_item: {projectName:string (proyek yang sudah ada), name:string, harga:number, ukuran?:string, category?:string, accountName?:string, note?:string, tglBayar?:"YYYY-MM-DD"} — hanya menambah item RAB (belum dibayar)
@@ -665,7 +665,7 @@ const apiKey=D.profile.apiKey;
 const provider=D.profile.apiProvider||'claude';
 if(!apiKey)return{ok:false,errMsg:'no_api_key'};
 // S3435: failover antar provider (default mati). Saat mati / modul tak ada = panggilan tunggal seperti sebelumnya.
-if(typeof AIFailover!=='undefined'&&AIFailover.enabled()){
+if(typeof AIFailover!=='undefined'&&(AIFailover.enabled()||(opts&&opts.webSearch))){
 return AIFailover.run(provider,apiKey,(prov,key)=>callAIProviderOnce(prov,key,systemPrompt,messages,opts),opts);
 }
 return callAIProviderOnce(provider,apiKey,systemPrompt,messages,opts);
@@ -701,7 +701,7 @@ const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/js
 const data=await res.json().catch(()=>({}));
 if(res.ok){
 const text=(data.candidates?.[0]?.content?.parts||[]).filter(p=>p.text).map(p=>p.text).join('\n').trim();
-return{ok:true,text,model};
+return{ok:true,text,model,searched:!!data.candidates?.[0]?.groundingMetadata};// S3571: jejak pencarian = groundingMetadata
 }
 last={ok:false,errMsg:data?.error?.message||`HTTP ${res.status}`,status:res.status,model};
 if(res.status===429&&attempt===0){
@@ -715,8 +715,8 @@ if(last.status!==429&&last.status!==404&&last.status!==503)break;
 return last;
 } else if(typeof AIFailover!=='undefined'?AIFailover.isCompat(provider):provider==='openai'){
 // S3434/S3435: provider format OpenAI Chat Completions (ChatGPT, Groq, OpenRouter). Fitur yg butuh webSearch (harga
-// emas/BBM/pasar/biaya sekolah) DITOLAK jelas, bukan dijawab diam-diam dari pengetahuan lama model (angka bisa basi/karangan).
-if(useWebSearch)return{ok:false,errMsg:'fitur ini butuh pencarian web, yang belum didukung untuk provider '+compatLabel(provider)+' — ganti provider ke Claude atau Gemini di Pengaturan untuk fitur ini'};
+// emas/BBM/pasar/biaya sekolah) S3571: dilayani AIWebSearch (pencarian web server-side); tanpa modulnya DITOLAK jelas, bukan dijawab diam-diam dari pengetahuan lama model (angka bisa basi/karangan).
+if(useWebSearch)return(typeof AIWebSearch!=='undefined'&&AIWebSearch.supports(provider))?AIWebSearch.call(provider,apiKey,systemPrompt,messages,maxTokens):{ok:false,errMsg:'fitur ini butuh pencarian web, yang belum didukung untuk provider '+compatLabel(provider)+' — ganti provider ke Claude atau Gemini di Pengaturan untuk fitur ini'};
 const body=openaiBuildBody([{role:'system',content:systemPrompt}].concat(messages.map(m=>({role:m.role==='assistant'?'assistant':'user',content:m.content}))),maxTokens,null,provider);
 const r=await openaiRequest(apiKey,body,provider);
 if(!r.ok)return r;
@@ -728,7 +728,7 @@ const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',hea
 const data=await res.json();
 if(!res.ok)return{ok:false,errMsg:data?.error?.message||`HTTP ${res.status}`,status:res.status};
 const text=(data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
-return{ok:true,text};
+return{ok:true,text,searched:(data.content||[]).some(b=>b.type==='server_tool_use')};// S3571: jejak pencarian = blok server_tool_use
 }
 }catch(e){
 return{ok:false,errMsg:e.message||'koneksi bermasalah'};
@@ -812,7 +812,7 @@ const idx=fullPrompt.indexOf('DATA KEUANGAN BULAN INI');
 let head=idx>0?fullPrompt.slice(0,idx).trimEnd():fullPrompt;
 // S3438: instruksi [[ACTION]] panjang diganti satu kalimat HANYA bila alat propose_action tersedia (jalur beralat). Prompt penuh/fallback tak berubah.
 if(typeof AIWriteProposals!=='undefined'){const _a=head.indexOf('- USUL AKSI (opsional)'),_b=head.indexOf('KERANGKA NASIHAT');
-if(_a>=0&&_b>_a)head=head.slice(0,_a)+'- USUL AKSI: bila JELAS user mau MENCATAT sesuatu yang konkret (bukan sekadar nanya/curhat/minta analisa), panggil alat propose_action SATU kali per item (maks 20; jangan tulis blok [[ACTION]]). Pelunasan hanya lewat pay_tagihan/pay_piutang; pelunasan utang (Buku Utang) dan piutang order Shop tidak bisa lewat chat. Data BELUM tersimpan: user harus mengetuk tombol konfirmasi, jadi jangan bilang "sudah kucatat" — cukup "cek & konfirmasi tombol di bawah ya", dan hanya bila alatnya benar-benar kamu panggil.\n\n'+head.slice(_b);}
+if(_a>=0&&_b>_a)head=head.slice(0,_a)+'- USUL AKSI: bila JELAS user mau MENCATAT sesuatu yang konkret (bukan sekadar nanya/curhat/minta analisa), panggil alat propose_action SATU kali per item (maks 20; jangan tulis blok [[ACTION]]). Koreksi/hapus transaksi polos lewat edit_transaksi/delete_transaksi (field match* = transaksi lama). Pelunasan hanya lewat pay_tagihan/pay_piutang; pelunasan utang (Buku Utang) dan piutang order Shop tidak bisa lewat chat. Data BELUM tersimpan: user harus mengetuk tombol konfirmasi, jadi jangan bilang "sudah kucatat" — cukup "cek & konfirmasi tombol di bawah ya", dan hanya bila alatnya benar-benar kamu panggil.\n\n'+head.slice(_b);}
 return head+`
 
 MODE HEMAT DATA: kamu TIDAK dikirimi seluruh data keuangan. Ambil data lewat ALAT BACA (get_account_balances, get_transactions, get_category_spending, get_bills, get_debts_receivables, get_assets, get_net_worth, get_targets, get_shop_summary, get_titipan_owners${(typeof AIExtraTools!=='undefined'&&AIExtraTools.enabled())?', get_cash_projection, get_investments, get_emergency_fund, get_zakat_pajak':''}) HANYA kalau pertanyaan butuh data itu.${(typeof AIExtraTools!=='undefined'&&AIExtraTools.enabled())?' Untuk investasi: sebut dasar hitung (tanggal harga, rumus) dan JANGAN merekomendasikan beli/jual; untuk zakat/pajak: itu estimasi aplikasi.':''} Jangan menebak angka — kalau perlu angka, panggil alatnya dulu. Untuk blok [[ACTION]] yang butuh nama PERSIS (akun, tagihan, piutang, produk Shop), panggil alat yang relevan dulu supaya namanya benar; kalau tetap tidak ada yang cocok, kosongkan field itu. Alat ini hanya MEMBACA — tidak ada yang tersimpan sampai user menekan tombol konfirmasi aksi.
@@ -841,7 +841,7 @@ const m=d&&/^([\d.]+)s$/.exec(String(d.retryDelay));
 return m?Math.round(parseFloat(m[1])*1000):0;
 }catch(e){return 0;}
 }
-function aiErrorHint(provider,status){
+function aiErrorHint(provider,status){return _aiErrHint(provider,status)+(typeof AIWebSearch!=='undefined'?AIWebSearch.failoverTip(status):'');}function _aiErrHint(provider,status){// S3571: + tip cadangan otomatis (AIWebSearch.failoverTip) saat limit/saldo/server & failover mati
 if(provider==='gemini'){
 if(status===400||status===403)return' (cek API key di Pengaturan)';
 if(status===429)return' (kuota/limit Gemini habis — tunggu reset harian (sekitar pukul 15.00 WIB), atau pakai API key/proyek lain, atau aktifkan billing. Pencarian web (Google Search) punya kuota sendiri)';
