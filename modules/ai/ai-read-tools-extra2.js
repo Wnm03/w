@@ -1,5 +1,6 @@
 // ai-read-tools-extra2.js — S3441 (Fase C, gelombang 2): ALAT BACA tambahan untuk chat AI.
 //   get_vehicles_overview · get_fuel_log · get_service_history · get_renovation_projects
+//   S3569: + get_fuel_price_ref (harga referensi BBM nasional D.fuelPriceRef + umur datanya; read-only)
 //
 // ATURAN (sama dengan ai-read-tools.js / ai-read-tools-extra.js, JANGAN dilonggarkan):
 //   1. READ-ONLY. Tidak ada save(), tidak menulis ke D, tidak menyentuh DOM. SENGAJA tidak memanggil predictService()/
@@ -180,11 +181,38 @@ const AIExtraTools2 = (function () {
   }
 
   // ---------------------------------------------------------------- implementasi & skema
+
+  // ---- S3569: get_fuel_price_ref. Harga REFERENSI nasional per jenis (D.fuelPriceRef, diisi tombol "Cek Update via AI" di form BBM),
+  // beda dari avgHarga di get_fuel_log (rata-rata harga log pengisian). Read-only; memperbarui harga hanya lewat tombol di aplikasi.
+  const _FUEL_KEYS = [['pertalite', 'Pertalite'], ['pertamax', 'Pertamax'], ['pertamaxTurbo', 'Pertamax Turbo'], ['pertaminaDex', 'Pertamina Dex'], ['dexlite', 'Dexlite'], ['solar', 'Solar']];
+  function _umurHari(tgl) {
+    const iso = /(\d{4})-(\d{2})-(\d{2})/.exec(String(tgl == null ? '' : tgl));
+    const n = /(\d{4})-(\d{2})-(\d{2})/.exec(typeof todayStr === 'function' ? String(todayStr()) : new Date().toISOString().slice(0, 10));
+    return iso && n ? Math.max(0, Math.floor((Date.UTC(+n[1], +n[2] - 1, +n[3]) - Date.UTC(+iso[1], +iso[2] - 1, +iso[3])) / 86400000)) : null;
+  }
+  function _fuelPriceRef() {
+    const d = _D(), fp = d && d.fuelPriceRef;
+    if (!fp || typeof fp !== 'object') return { error: 'referensi harga BBM belum siap' };
+    const items = (typeof FuelPriceRef !== 'undefined' && FuelPriceRef && Array.isArray(FuelPriceRef.ITEMS) && FuelPriceRef.ITEMS.length) ? FuelPriceRef.ITEMS.map((i) => [i.key, i.label]) : _FUEL_KEYS;
+    const src = fp.refSources && typeof fp.refSources === 'object' ? fp.refSources : {};
+    const harga = items.map((it) => {
+      const v = _rp(fp[it[0]]), sx = src[it[0]];
+      return { jenis: _txt(it[1], 40), hargaPerLiter: v > 0 ? v : null, sumber: sx && sx.source ? _txt(sx.source, 80) : null, tanggalSumber: sx && sx.tanggal ? _txt(sx.tanggal, 30) : null };
+    });
+    const out = { harga, jenisTerakhirDipakai: fp.lastType ? _txt(fp.lastType, 30) : null, terakhirDicek: fp.lastCheckedAt || null, umurCekHari: _umurHari(fp.lastCheckedAt) };
+    if (harga.every((h) => h.hargaPerLiter == null)) out.catatan = 'Belum ada harga referensi BBM tersimpan.';
+    if (out.umurCekHari == null || out.umurCekHari > 14) out.catatanDataBasi = 'Harga referensi BBM ' + (out.umurCekHari == null ? 'belum pernah dicek via AI' : 'terakhir dicek ' + out.umurCekHari + ' hari lalu') + '. Sebut ini ke user dan sarankan tombol \u201cCek Update Harga BBM via AI\u201d di form BBM (kamu tidak bisa memperbarui harga sendiri).';
+    out.dasarHitung = 'D.fuelPriceRef: harga acuan nasional per jenis (bukan per SPBU/wilayah). Beda dari avgHarga di get_fuel_log yang rata-rata harga log pengisian.';
+    out.petunjuk = PETUNJUK;
+    return out;
+  }
+
   const impl = {
     get_vehicles_overview() { return _guard(_vehiclesOverview); },
     get_fuel_log(args) { return _guard(() => _fuelLog(args)); },
     get_service_history(args) { return _guard(() => _serviceHistory(args)); },
     get_renovation_projects(args) { return _guard(() => _renovation(args)); },
+    get_fuel_price_ref() { return _guard(_fuelPriceRef); },
   };
   const vehProp = { type: 'string', description: 'ID atau nama kendaraan milik sendiri. Kosong = semua kendaraan milik sendiri' };
   const defs = [
@@ -192,6 +220,7 @@ const AIExtraTools2 = (function () {
     { id: 'get_fuel_log', label: 'Log BBM', description: 'Efisiensi BBM (km/L, biaya per km, estimasi biaya bulanan), biaya BBM per bulan, dan log pengisian terbaru. Angka sama dengan Kendaraan > BBM.', schema: { type: 'object', additionalProperties: false, properties: { vehicleId: vehProp, months: { type: 'integer', description: 'Jumlah bulan tren biaya (default 6, maks 12)' }, limit: { type: 'integer', description: 'Maks log ditampilkan (default 10, maks 25)' } } } },
     { id: 'get_service_history', label: 'Riwayat servis', description: 'Riwayat servis tercatat (terbaru dulu) beserta total jumlah dan total biaya SEMUA servis yang cocok.', schema: { type: 'object', additionalProperties: false, properties: { vehicleId: vehProp, bulan: { type: 'string', description: 'Saring satu bulan, format YYYY-MM (mis. 2026-12). Kosong = semua riwayat. Total mengikuti bulan yang disaring' }, limit: { type: 'integer', description: 'Maks baris ditampilkan (default 10, maks 25)' } } } },
     { id: 'get_renovation_projects', label: 'Proyek renovasi', description: 'Proyek renovasi: anggaran (RAB), total item, terbayar, sisa, dan dana klien tertahan. Bisa dicari dengan kata kunci nama proyek.', schema: { type: 'object', additionalProperties: false, properties: { search: { type: 'string', description: 'Kata kunci nama proyek' }, limit: { type: 'integer', description: 'Maks proyek ditampilkan (default 10, maks 25)' } } } },
+    { id: 'get_fuel_price_ref', label: 'Harga referensi BBM', description: 'Harga referensi BBM nasional per jenis (Pertalite, Pertamax, Dexlite, Solar, dst.) beserta sumber, tanggal, dan umur datanya. Beda dari rata-rata harga di log pengisian (get_fuel_log). Hanya membaca; tidak bisa memperbarui harga.', schema: { type: 'object', additionalProperties: false, properties: {} } },
   ];
 
   function register() {

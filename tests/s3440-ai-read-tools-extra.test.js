@@ -336,3 +336,29 @@ test('keamanan: modul alat tidak memanggil fungsi bertulis (hitungMaal, hitungPe
   const src = read('modules/ai/ai-read-tools-extra.js').replace(/\/\/[^\n]*/g, '');
   [/\bsave\s*\(/, /Zakat\.hitung/, /PajakAset\.settings\s*\(/, /syncSelisihDebt\s*\(/, /recordCashProjectionSnapshot\s*\(/, /\.updateById|\.removeByPredicate|\baddTransaction\b|\bsetOwners\b/].forEach((re) => assert.ok(!re.test(src), String(re)));
 });
+
+// ---------- get_zakat_pajak: umur data referensi (S3569) ----------
+test('get_zakat_pajak: umur cek & umur sumber harga emas dihitung; sumber lama (>45 hari) → catatanDataBasi walau baru dicek', () => {
+  const d = ON(); d.pajakZakat.refCheckedAt = '2026-12-13'; d.pajakZakat.refSources = { hargaEmasPerGram: { source: 'Kontan', tanggal: '10 Juli 2026' } };
+  const r = J(makeCtx({ D: d }).AIReadTools.execute('get_zakat_pajak', {})).zakat;
+  assert.strictEqual(r.referensi.umurCekHari, 6);
+  assert.strictEqual(r.referensi.umurSumberHargaEmasHari, 162);
+  assert.ok(/162 hari lalu/.test(r.catatanDataBasi) && /Cek Update via AI/.test(r.catatanDataBasi) && /tidak bisa memperbarui/.test(r.catatanDataBasi));
+});
+test('get_zakat_pajak: data segar (cek <=14 hari & sumber <=45 hari) → tanpa catatanDataBasi', () => {
+  const d = ON(); d.pajakZakat.refCheckedAt = '2026-12-13'; d.pajakZakat.refSources = { hargaEmasPerGram: { source: 'Antam', tanggal: '2026-12-12' } };
+  const r = J(makeCtx({ D: d }).AIReadTools.execute('get_zakat_pajak', {})).zakat;
+  assert.strictEqual(r.referensi.umurSumberHargaEmasHari, 7);
+  assert.strictEqual(r.catatanDataBasi, undefined);
+});
+test('get_zakat_pajak: belum pernah dicek / tanggal sumber tak terbaca → catatanDataBasi; tanpa harga emas → catatanNisab saja; D tak berubah', () => {
+  const d = ON(); d.pajakZakat.refCheckedAt = null; d.pajakZakat.refSources = {};
+  const c = makeCtx({ D: d }); const before = JSON.stringify(c.D);
+  const r = J(c.AIReadTools.execute('get_zakat_pajak', {})).zakat;
+  assert.strictEqual(r.referensi.umurCekHari, null);
+  assert.ok(/belum pernah dicek/.test(r.catatanDataBasi) && /tidak diketahui/.test(r.catatanDataBasi));
+  assert.strictEqual(JSON.stringify(c.D), before);
+  const d2 = ON(); d2.pajakZakat.hargaEmasPerGram = 0;
+  const r2 = J(makeCtx({ D: d2 }).AIReadTools.execute('get_zakat_pajak', {})).zakat;
+  assert.ok(r2.catatanNisab && r2.catatanDataBasi === undefined);
+});

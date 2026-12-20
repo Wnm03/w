@@ -3,7 +3,7 @@
 // Isi: MODULE_FEATURES_VERSION (konstanta versi, dicek sinkron oleh diagnostik-versi.js) + CHAT_ACTION_LABELS (label tombol usul per tipe aksi) + CHAT_ACTION_HANDLERS (eksekusi nyata tiap tipe aksi ke D.*, dipanggil dari chat-action.js via chatActionInnerHTML/extractChatAction) + CHAT_ACTION_EDIT_FIELDS (skema field utk form edit usulan sebelum dieksekusi).
 // PENTING: dimuat di GROUP_A build.js, tepat di posisi lama features-budget-laporan-carnotes-pelanggan.js (setelah car-notes.js, sebelum edukasi-dana.js) — urutan load antar file GROUP_A jangan diubah sembarangan.
 
-const MODULE_FEATURES_VERSION='s3413-gemini-retry-zakat-3568';
+const MODULE_FEATURES_VERSION='s3570-ai-agen-refresh-referensi-3570';
 // S2853 — helper resolusi nama -> id untuk aksi chat. Nama yang DISEBUT tapi tidak dikenali/ambigu = error (bukan diam-diam jatuh ke akun pertama).
 function _chatResolveAccountId(name){
 const n=String(name||'').trim().toLowerCase();
@@ -70,7 +70,7 @@ return blocked;
 function _chatRefreshFinance(){
 try{if(typeof renderKekayaanBersih==='function')renderKekayaanBersih();if(typeof hitungZakatMaal==='function')hitungZakatMaal();}catch(e){void e;}
 }
-const CHAT_ACTION_LABELS={add_transaksi:'💸 Usul: Tambah Transaksi',add_tagihan:'🧾 Usul: Tambah Tagihan/Cicilan',add_servis:'🔧 Usul: Catat Servis Kendaraan',add_target:'🎯 Usul: Tambah Target Tabungan',add_catatan_anak:'👶 Usul: Catat soal Anak',add_wishlist:'📋 Usul: Tambah ke Prioritas Belanja',add_piutang:'🤝 Usul: Catat Piutang (uang dipinjamkan)',add_utang:'💳 Usul: Catat Utang (uang dipinjam)',pay_tagihan:'✅ Usul: Bayar Tagihan/Cicilan',pay_piutang:'🤝 Usul: Lunasi Piutang (uang diterima)',add_titipan:'🏦 Usul: Dana Titipan (pokok pemilik)',add_renov_proyek:'🏗️ Usul: Tambah Proyek Renovasi',add_renov_item:'🧱 Usul: Tambah Item Renovasi',add_stok_cobek:'📦 Usul: Stok Masuk Cobek/Shop'};
+const CHAT_ACTION_LABELS={add_transaksi:'💸 Usul: Tambah Transaksi',add_tagihan:'🧾 Usul: Tambah Tagihan/Cicilan',add_servis:'🔧 Usul: Catat Servis Kendaraan',add_target:'🎯 Usul: Tambah Target Tabungan',add_catatan_anak:'👶 Usul: Catat soal Anak',add_wishlist:'📋 Usul: Tambah ke Prioritas Belanja',add_piutang:'🤝 Usul: Catat Piutang (uang dipinjamkan)',add_utang:'💳 Usul: Catat Utang (uang dipinjam)',pay_tagihan:'✅ Usul: Bayar Tagihan/Cicilan',pay_piutang:'🤝 Usul: Lunasi Piutang (uang diterima)',add_titipan:'🏦 Usul: Dana Titipan (pokok pemilik)',add_renov_proyek:'🏗️ Usul: Tambah Proyek Renovasi',add_renov_item:'🧱 Usul: Tambah Item Renovasi',add_stok_cobek:'📦 Usul: Stok Masuk Cobek/Shop',refresh_referensi:'🔍 Usul: Cek Update Harga (emas/zakat atau BBM)'};
 // S3438 (atomisitas): save() mengembalikan false saat gagal (dan bisa melempar). Sebelumnya handler memanggil
 // `save();` tanpa cek sehingga aksi dilaporkan "tersimpan" padahal state memori sudah berubah dan tidak tersimpan.
 // Helper ini mengembalikan state yang disentuh handler lalu melempar, supaya kartu usulan menampilkan galat jujur.
@@ -342,6 +342,21 @@ const _wl={id:uid(),name,price,isDiskon,hargaNormal:isDiskon?hargaNormalRaw:0,ca
 _chatSaveOrRollback(()=>{D.wishlist=D.wishlist.filter(x=>x!==_wl);});refreshCurrentPage();
 return `Barang "${name}" ${fmtFull(price)} ditambahkan ke Prioritas Belanja`+(dup?` (⚠️ ada barang dgn nama serupa yg sudah ada di list — cek biar gak dobel)`:'');
 },
+// S3569 — TIDAK menulis data: hanya membuka jendela "Cek Update via AI" yang sudah ada (RefAI untuk emas/nisab/fitrah, FuelPriceRef untuk BBM).
+// Hasil pencarian tetap berupa draf; harga baru baru tersimpan setelah pengguna mencentang & menekan "Terapkan" di jendela itu.
+refresh_referensi(data){
+const jenis=data&&data.jenis;
+if(jenis!=='emas_zakat'&&jenis!=='bbm')throw new Error('Jenis harus "emas_zakat" atau "bbm"');
+if(!(D.profile&&D.profile.apiKey))throw new Error('Belum ada API Key — isi dulu di Pengaturan → AI Asisten');
+if(jenis==='bbm'){
+if(typeof FuelPriceRef==='undefined'||typeof FuelPriceRef.check!=='function')throw new Error('Fitur cek harga BBM belum siap dimuat');
+FuelPriceRef.check(null,null);
+return 'Pencarian harga BBM terbaru dimulai — periksa hasilnya di jendela yang terbuka, lalu centang & tekan Terapkan (belum ada harga yang berubah)';
+}
+if(typeof RefAI==='undefined'||typeof RefAI.check!=='function')throw new Error('Fitur cek harga emas/zakat belum siap dimuat');
+RefAI.check();
+return 'Pencarian harga emas, nisab & zakat fitrah terbaru dimulai — periksa hasilnya di jendela yang terbuka, lalu centang & tekan Terapkan (belum ada angka yang berubah)';
+},
 add_catatan_anak(data){
 if(!data.text||!String(data.text).trim())throw new Error('Isi catatan kosong');
 if(!D.catatan.anak)D.catatan.anak=[];
@@ -435,6 +450,9 @@ add_target:[
 add_catatan_anak:[
 {key:'text',label:'Catatan',type:'text'},
 {key:'date',label:'Tanggal',type:'date'},
+],
+refresh_referensi:[
+{key:'jenis',label:'Data yang dicek',type:'select',options:[['emas_zakat','🪙 Harga emas, nisab & zakat fitrah'],['bbm','⛽ Harga BBM']]},
 ],
 add_wishlist:[
 {key:'name',label:'Nama Barang',type:'text'},

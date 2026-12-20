@@ -80,13 +80,14 @@ return;
 }
 FuelPriceRef._draft=parsed;
 FuelPriceRef.renderDraft();
+// S3569: "terakhir dicek" hanya dicatat bila cek BERHASIL (dulu di finally -> error/limit API pun dianggap sudah dicek; pola sama RefAI S3413).
+FuelPriceRef._ensureStore();
+D.fuelPriceRef.lastCheckedAt=todayStr();
+save();
 }catch(e){
 document.getElementById('fuelRefBody').innerHTML=`<div class="empty"><div class="empty-icon"></div><div class="empty-text">Gagal cek: ${escapeHtml(e.message||String(e))}</div></div>`;
 }finally{
 if(btn){btn.disabled=false;btn.textContent='🔄 Cek Update Harga BBM via AI';}
-FuelPriceRef._ensureStore();
-D.fuelPriceRef.lastCheckedAt=todayStr();
-save();
 }
 },
 renderDraft(){

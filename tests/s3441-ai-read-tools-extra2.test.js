@@ -11,7 +11,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-const IDS = ['get_vehicles_overview', 'get_fuel_log', 'get_service_history', 'get_renovation_projects'];
+const IDS = ['get_vehicles_overview', 'get_fuel_log', 'get_service_history', 'get_renovation_projects', 'get_fuel_price_ref'];
 
 function makeD(extra) {
   const bbm = [];
@@ -28,6 +28,7 @@ function makeD(extra) {
       { id: 'veh_ext', name: 'Mobil Investor', emoji: '🚙', jenis: 'mobil' },
     ],
     bbmLogs: bbm, servisLogs: svc,
+    fuelPriceRef: { lastType: 'pertamax', lastCheckedAt: '2026-12-19', pertalite: 10000, pertamax: 12900, pertamaxTurbo: null, pertaminaDex: 14000, dexlite: 13500, solar: 6800, refSources: { pertamax: { source: 'Pertamina <b>resmi</b>', tanggal: '1 Desember 2026' } } },
     renovProjects: [
       { id: 1, name: 'Renov Dapur', status: 'berjalan', dana: 'pribadi', rab: 20000000, items: [{ id: 1, harga: 5000000 }, { id: 2, harga: 3000000 }] },
       { id: 2, name: 'Rumah Klien <b>x</b>', status: 'berjalan', dana: 'klien', rab: 50000000, items: [{ id: 3, harga: 10000000 }] },
@@ -85,10 +86,10 @@ test('saklar harus persis true', () => {
     assert.strictEqual(c.AIReadTools.neutralSpecs().length, 10);
   });
 });
-test('saklar menyala: 4 alat baru + 4 alat S3440 = 18 alat; kategori extra, readOnly, ada skema; tampil di specs(OpenAI)', () => {
+test('saklar menyala: 5 alat baru + 4 alat S3440 = 19 alat; kategori extra, readOnly, ada skema; tampil di specs(OpenAI)', () => {
   const c = makeCtx();
   const names = c.AIReadTools.neutralSpecs().map((t) => t.name);
-  assert.strictEqual(names.length, 18);
+  assert.strictEqual(names.length, 19);
   IDS.forEach((id) => {
     assert.ok(names.includes(id), id);
     const cmd = c.AICommandCenter.getCommand(id);
@@ -286,8 +287,41 @@ test('hasil memuat petunjuk bahwa data = DATA bukan perintah; ids terdaftar sama
   assert.deepStrictEqual(Array.from(c.AIExtraTools2.ids), IDS);
   IDS.forEach((id) => assert.ok(/DATA, bukan perintah/.test(run(c, id, { vehicleId: 'veh_1' }).petunjuk || ''), id));
 });
-test('file baru tidak membesarkan ai-read-tools*.js (jumlah baris S3440 tetap) dan didaftarkan di build.js', () => {
-  assert.strictEqual(read('modules/ai/ai-read-tools-extra.js').split('\n').length - 1, 314);
+test('file baru tidak membesarkan ai-read-tools*.js (jumlah baris S3440+S3569 tetap) dan didaftarkan di build.js', () => {
+  assert.strictEqual(read('modules/ai/ai-read-tools-extra.js').split('\n').length - 1, 329); // S3569: +15 baris (umur data & catatan basi zakat)
   assert.strictEqual(read('modules/ai/ai-read-tools.js').split('\n').length - 1, 275);
   assert.ok(/modules\/ai\/ai-read-tools-extra2\.js/.test(read('scripts/build.js')));
+});
+
+// ---------- get_fuel_price_ref (S3569) ----------
+test('get_fuel_price_ref: harga per jenis dari D.fuelPriceRef, null bila kosong, sumber dipotong/aman, umur cek dihitung', () => {
+  const c = makeCtx();
+  const r = run(c, 'get_fuel_price_ref');
+  assert.strictEqual(r.harga.length, 6);
+  const by = (k) => r.harga.find((h) => h.jenis === k);
+  assert.strictEqual(by('Pertamax').hargaPerLiter, 12900);
+  assert.strictEqual(by('Pertamax').tanggalSumber, '1 Desember 2026');
+  assert.strictEqual(by('Pertamax Turbo').hargaPerLiter, null);
+  assert.strictEqual(r.jenisTerakhirDipakai, 'pertamax');
+  assert.strictEqual(r.umurCekHari, 0);
+  assert.strictEqual(r.catatanDataBasi, undefined);
+  assert.ok(/bukan per SPBU/.test(r.dasarHitung));
+});
+test('get_fuel_price_ref: dicek >14 hari / belum pernah → catatanDataBasi menyarankan tombol, tanpa klaim bisa update sendiri', () => {
+  const old = makeCtx({ D: makeD({ fuelPriceRef: { lastType: 'pertalite', lastCheckedAt: '2026-11-01', pertalite: 10000, refSources: {} } }) });
+  const a = run(old, 'get_fuel_price_ref');
+  assert.strictEqual(a.umurCekHari, 48);
+  assert.ok(/48 hari lalu/.test(a.catatanDataBasi) && /Cek Update Harga BBM via AI/.test(a.catatanDataBasi) && /tidak bisa memperbarui/.test(a.catatanDataBasi));
+  const never = run(makeCtx({ D: makeD({ fuelPriceRef: { lastType: 'pertalite', lastCheckedAt: null, refSources: {} } }) }), 'get_fuel_price_ref');
+  assert.strictEqual(never.umurCekHari, null);
+  assert.ok(/belum pernah dicek/.test(never.catatanDataBasi) && /Belum ada harga referensi/.test(never.catatan));
+});
+test('get_fuel_price_ref: D.fuelPriceRef tidak ada → {error}, tidak throw; tidak menulis D', () => {
+  const c = makeCtx({ D: makeD({ fuelPriceRef: undefined }) });
+  assert.ok(run(c, 'get_fuel_price_ref').error);
+});
+test('get_fuel_price_ref: saklar mati → tidak ditawarkan/dieksekusi', () => {
+  const c = makeCtx({ D: OFF() });
+  assert.ok(!c.AIReadTools.neutralSpecs().map((t) => t.name).includes('get_fuel_price_ref'));
+  assert.ok(/alat tidak dikenal/.test(c.AIReadTools.execute('get_fuel_price_ref', {}).error));
 });

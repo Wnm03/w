@@ -28,6 +28,7 @@ case 'add_renov_item':return `${data.name||'Item'} — ${fmtFull(Number(data.har
 case 'add_stok_cobek':return `${data.productName||'Produk'} +${Number(data.qty)||0}${data.hargaBeli?' @'+fmtFull(Number(data.hargaBeli)||0):''}${data.accountName?' · akun '+data.accountName:' · tanpa catatan kas'}`;
 case 'add_servis':return `${data.item||'Servis'} — ${data.vehicleName||'kendaraan'} — ${fmtFull(Number(data.cost)||0)}`;
 case 'add_target':return `${data.name||'Target'} — target ${fmtFull(Number(data.amount)||0)}`;
+case 'refresh_referensi':return data.jenis==='bbm'?'Cek harga BBM terbaru (hasil jadi draf, tidak langsung disimpan)':'Cek harga emas, nisab & zakat fitrah terbaru (hasil jadi draf, tidak langsung disimpan)';
 case 'add_catatan_anak':return `"${data.text||''}"`;
 case 'add_wishlist':return `${data.name||'Barang'} — ${fmtFull(Number(data.price)||0)}${data.cat==='kebutuhan'?' · 🛠️ Kebutuhan':' · ✨ Keinginan'}`;
 default:return JSON.stringify(data);

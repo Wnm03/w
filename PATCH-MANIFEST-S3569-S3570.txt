@@ -1,0 +1,38 @@
+PATCH KUMULATIF S3569 + S3570 (basis app-main (6), build 3568 -> 3570)
+TERAPKAN: salin semua file di zip ini menimpa file yang sama.
+HAPUS (stray, retired di DELETE-FILES.txt; dihapus otomatis oleh build):
+backups/app-bundle-a.min.s3413-gemini-retry-zakat-3555.2026-12-19T09-10-19-427Z.js
+backups/app-bundle-a.min.s3413-gemini-retry-zakat-3556.2026-12-19T09-15-11-475Z.js
+backups/app-bundle-b.min.s3413-gemini-retry-zakat-3555.2026-12-19T09-10-19-626Z.js
+backups/app-bundle-b.min.s3413-gemini-retry-zakat-3556.2026-12-19T09-15-11-661Z.js
+modules/asset/format-tema.js
+modules/asset/modal-navigasi.js
+
+FILE BERUBAH (27):
+CHANGELOG.md
+FILE-HASHES-SHA256.txt
+ai-chat.js
+app-bundle-a.min.js
+app-bundle-b.min.js
+app_production.html
+chat-action-handlers.js
+docs/COVERAGE-PER-MODULE.md
+docs/FILE-MAP.md
+docs/app_production.html
+docs/index.html
+docs/sw.js
+index.html
+modules/ai/ai-read-tools-extra.js
+modules/ai/ai-read-tools-extra2.js
+modules/ai/ai-write-proposals.js
+modules/ai/chat-action.js
+modules/shared/features-helpers-global-security.js
+modules/shared/modals.js
+modules/shared/modules-calc.js
+modules/shared/modules-render.js
+modules/vehicle/fuel-price-ref.js
+sw.js
+tests/s3438-propose-action.test.js
+tests/s3440-ai-read-tools-extra.test.js
+tests/s3441-ai-read-tools-extra2.test.js
+tests/s3569-refresh-referensi-aksi.test.js

@@ -14,6 +14,7 @@ const AIWriteProposals = (function () {
     add_utang: ['name', 'amount'], pay_tagihan: ['name'], pay_piutang: ['name'], add_titipan: ['ownerName', 'amount'],
     add_renov_proyek: ['name'], add_renov_item: ['projectName', 'name', 'harga'], add_stok_cobek: ['productName', 'qty'],
     add_servis: ['vehicleName', 'item', 'cost'], add_target: ['name', 'amount'], add_catatan_anak: ['text'], add_wishlist: ['name', 'price'],
+    refresh_referensi: ['jenis'],
   };
   let _list = [];
   const _seen = new Set();
@@ -69,6 +70,7 @@ const AIWriteProposals = (function () {
       }
       data[k] = v;
     }
+    if (type === 'refresh_referensi' && data.jenis !== 'emas_zakat' && data.jenis !== 'bbm') return { error: 'jenis harus "emas_zakat" atau "bbm"' };
     for (const k of REQUIRED[type] || []) {
       const isNum = spec[k] && spec[k].type === 'number';
       if (data[k] == null || (isNum && !(data[k] > 0))) return { error: 'field wajib "' + k + '" kosong/tidak valid' };

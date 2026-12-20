@@ -215,6 +215,16 @@ const AIExtraTools = (function () {
     return out;
   }
 
+  // S3569: umur data referensi (hari). Terima 'YYYY-MM-DD' atau '10 Juli 2026'; null bila tak terbaca. Hanya baca, tanpa tulis.
+  const _BLN = { januari: 0, februari: 1, maret: 2, april: 3, mei: 4, juni: 5, juli: 6, agustus: 7, september: 8, oktober: 9, november: 10, desember: 11 };
+  function _umurHari(tgl) {
+    const t = String(tgl == null ? '' : tgl).toLowerCase();
+    const iso = /(\d{4})-(\d{2})-(\d{2})/.exec(t), id = /(\d{1,2})?\s*(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)\s+(\d{4})/.exec(t);
+    const ms = iso ? Date.UTC(+iso[1], +iso[2] - 1, +iso[3]) : (id ? Date.UTC(+id[3], _BLN[id[2]], id[1] ? +id[1] : 1) : null);
+    const n = /(\d{4})-(\d{2})-(\d{2})/.exec(typeof todayStr === 'function' ? String(todayStr()) : new Date().toISOString().slice(0, 10));
+    return ms == null || !n ? null : Math.max(0, Math.floor((Date.UTC(+n[1], +n[2] - 1, +n[3]) - ms) / 86400000));
+  }
+
   // ---------------------------------------------------------------- get_zakat_pajak
   function _zakatPajak() {
     const d = _D();
@@ -235,10 +245,15 @@ const AIExtraTools = (function () {
         } : null,
         fitrahPerJiwa: _rp(pz.zakatFitrahPerJiwa),
         pembayaranTerakhir: (Array.isArray(pz.zakatLog) ? pz.zakatLog : []).slice(0, 5).map((l) => ({ jenis: _txt(l && l.jenis, 20), tanggal: l && l.tanggal, jumlah: _rp(l && l.jumlah) })),
-        referensi: { hargaEmasDicekPada: pz.refCheckedAt || null, sumberHargaEmas: pz.refSources && pz.refSources.hargaEmasPerGram ? { sumber: _txt(pz.refSources.hargaEmasPerGram.source, 80), tanggal: _txt(pz.refSources.hargaEmasPerGram.tanggal, 30) } : null },
+        referensi: { hargaEmasDicekPada: pz.refCheckedAt || null, umurCekHari: _umurHari(pz.refCheckedAt), umurSumberHargaEmasHari: _umurHari(pz.refSources && pz.refSources.hargaEmasPerGram && pz.refSources.hargaEmasPerGram.tanggal), sumberHargaEmas: pz.refSources && pz.refSources.hargaEmasPerGram ? { sumber: _txt(pz.refSources.hargaEmasPerGram.source, 80), tanggal: _txt(pz.refSources.hargaEmasPerGram.tanggal, 30) } : null },
       };
       if (m && !m.haulMulai && m.cukupNisab) out.zakat.catatanHaul = 'Haul belum dimulai: buka kalkulator Zakat Maal di aplikasi agar tanggal mulai haul tercatat.';
       if (m && !(pz.hargaEmasPerGram > 0)) out.zakat.catatanNisab = 'Harga emas per gram belum diisi, nisab tidak bisa dipastikan.';
+      // S3569: ambang sama dengan peringatan UI (renderRefCheckReminder): dicek >14 hari, atau tanggal sumber >45 hari / tak terbaca.
+      if (pz.hargaEmasPerGram > 0) {
+        const r = out.zakat.referensi, tua = (r.umurCekHari == null || r.umurCekHari > 14) || (r.umurSumberHargaEmasHari == null || r.umurSumberHargaEmasHari > 45);
+        if (tua) out.zakat.catatanDataBasi = 'Harga emas referensi ' + (r.umurSumberHargaEmasHari == null ? 'tanggal sumbernya tidak diketahui' : 'bersumber ' + r.umurSumberHargaEmasHari + ' hari lalu') + (r.umurCekHari == null ? ' dan belum pernah dicek via AI' : ' (terakhir dicek ' + r.umurCekHari + ' hari lalu)') + '; nisab & zakat di sini memakai angka itu. Sebut ini ke user dan sarankan tombol \u201cCek Update via AI\u201d di aplikasi (kamu tidak bisa memperbarui harga sendiri).';
+      }
     }
     if (typeof PajakAset !== 'undefined' && PajakAset && typeof PajakAset.hitungPBB === 'function') {
       // settings dibaca langsung (PajakAset.settings() akan MENULIS D.pajakAsetSettings bila belum ada).
