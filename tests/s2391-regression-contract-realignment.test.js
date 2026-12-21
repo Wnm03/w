@@ -38,7 +38,8 @@ test('S2391 GROUP_B pin is refreshed to the measured source payload', () => {
   // S3441: +1 modules/ai/ai-read-tools-extra2.js; 359 -> 360.
   // S3571: +1 modules/ai/ai-web-search.js; 360 -> 361.
   // S3572b: +1 modules/ai/chat-action-undo.js (tombol Batalkan aksi chat); 361 -> 362.
-  assert.equal(files.length, 362);
+  // S3578: +1 modules/ai/ai-read-tools-extra3.js (alat baca perbandingan bulan); 362 -> 363.
+  assert.equal(files.length, 363);
   // S3216: +1 a11y-enhancer.js (judul h1, baris klik dapat difokus keyboard, theme-color mengikuti tema)
   assert.equal(new Set(files).size, files.length);
   assert.ok(files.reduce((n, f) => n + fs.statSync(path.join(root, f)).size, 0) > 0);

@@ -180,7 +180,7 @@ delete _pendingChatActions[actionId];
 async function confirmAllChatActions(idsJson){
 let ids=[];try{ids=typeof idsJson==='string'?JSON.parse(idsJson):idsJson;}catch(e){void e;}
 if(!Array.isArray(ids))return;
-let ok=0;const fails=[];
+let ok=0;const fails=[],okIds=[];
 for(const id of ids){
 const pending=_pendingChatActions[id];
 const el=document.getElementById('chatAction_'+id);
@@ -189,7 +189,7 @@ pending._busy=true;
 try{
 const msg=await chatRunActionUndoable(id,pending.type,pending.data);
 el.innerHTML=`<div class="u-fw700">✅ Tersimpan</div><div class="u-fs13 u-t2">${escapeHtml(msg)}</div>`+chatActionUndoButton(id);
-ok++;
+ok++;okIds.push(id);
 }catch(e){
 el.innerHTML=`<div class="u-fw700" style="color:#ff5050">⚠️ Gagal: ${escapeHtml(e.message||'Terjadi kesalahan')}</div>`;
 fails.push(e.message||'error');
@@ -197,7 +197,7 @@ fails.push(e.message||'error');
 delete _pendingChatActions[id];
 }
 const sum=document.getElementById('chatActionAll_'+ids[0]);
-if(sum)sum.innerHTML=`<div class="u-fw700">${fails.length?'⚠️':'✅'} ${ok} tersimpan${fails.length?', '+fails.length+' gagal (lihat kartu di atas)':''}</div>`;
+if(sum)sum.innerHTML=`<div class="u-fw700">${fails.length?'⚠️':'✅'} ${ok} tersimpan${fails.length?', '+fails.length+' gagal (lihat kartu di atas)':''}</div>`+chatActionUndoAllButton(okIds,ids[0]);
 if(ok)toast('✅ '+ok+' data tersimpan dari chat AI');
 }
 // eslint-disable-next-line no-unused-vars
@@ -589,9 +589,9 @@ const _isCompat=pv=>typeof AIFailover!=='undefined'?AIFailover.isCompat(pv):pv==
 const _agentOk=pv=>typeof AIAgentProviders!=='undefined'&&AIAgentProviders.canUse(pv);
 const _so=(typeof AIChatSteps!=='undefined'&&AIChatSteps.begin(box,loading))||{},_G=_so.guard||(p=>p);// S3443/S3444: {} bila saklar aiSteps mati
 const _chatOne=(pv,key)=>{
-if(_isCompat(pv)&&_toolsOk)return callOpenAIWithTools(_lean(),D.chatHistory.slice(-10),Object.assign({provider:pv,apiKey:key},_so));
-if(_agentOk(pv))return AIAgentProviders.run(pv,key,_lean(),D.chatHistory.slice(-10),{signal:_so.signal,onStep:_so.onStep,fallback:()=>callAIProviderOnce(pv,key,systemPrompt,D.chatHistory.slice(-10),{})});
-return callAIProviderOnce(pv,key,systemPrompt,D.chatHistory.slice(-10),{});
+if(_isCompat(pv)&&_toolsOk)return callOpenAIWithTools(_lean(),(typeof chatHistoryForModel==='function'?chatHistoryForModel(D.chatHistory,pv):D.chatHistory.slice(-10)),Object.assign({provider:pv,apiKey:key,maxTokens:(typeof chatMaxTokensFor==='function'?chatMaxTokensFor(pv):4096)},_so));
+if(_agentOk(pv))return AIAgentProviders.run(pv,key,_lean(),(typeof chatHistoryForModel==='function'?chatHistoryForModel(D.chatHistory,pv):D.chatHistory.slice(-10)),{signal:_so.signal,onStep:_so.onStep,maxTokens:(typeof chatMaxTokensFor==='function'?chatMaxTokensFor(pv):4096),fallback:()=>callAIProviderOnce(pv,key,systemPrompt,(typeof chatHistoryForModel==='function'?chatHistoryForModel(D.chatHistory,pv):D.chatHistory.slice(-10)),{maxTokens:(typeof chatMaxTokensFor==='function'?chatMaxTokensFor(pv):4096)})});
+return callAIProviderOnce(pv,key,systemPrompt,(typeof chatHistoryForModel==='function'?chatHistoryForModel(D.chatHistory,pv):D.chatHistory.slice(-10)),{maxTokens:(typeof chatMaxTokensFor==='function'?chatMaxTokensFor(pv):4096)});
 };
 r=(typeof AIFailover!=='undefined'&&AIFailover.enabled())?await _G(AIFailover.run(provider,apiKey,_chatOne,{})):await _G(_chatOne(provider,apiKey));
 if(r&&r.code==='aborted'){AIChatSteps.showStopped(box,loading);D.chatHistory.pop();return;}// S3444: tak ada usulan dibuat; kartu konfirmasi lama tak disentuh
@@ -756,7 +756,7 @@ const model=openaiModel(pv);
 // Hanya OpenAI asli yang memakai max_completion_tokens (+floor 4096 utk model reasoning); Groq/OpenRouter memakai max_tokens.
 const body=pv==='openai'?{model,messages,max_completion_tokens:Math.max(Number(maxTokens)||4096,4096)}:{model,messages,max_tokens:Number(maxTokens)||4096};
 // Model reasoning menghabiskan sebagian max_completion_tokens utk "berpikir": effort rendah supaya hemat & cepat.
-if(pv==='openai'&&/^(gpt-5|o\d)/i.test(model))body.reasoning_effort='low';
+if(pv==='openai'&&/^(gpt-5|o\d)/i.test(model))body.reasoning_effort='low';if(pv==='groq'&&/^openai\/gpt-oss/i.test(model)){body.reasoning_effort='low';body.max_tokens=Math.max(body.max_tokens,2048);}// S3579: Groq gpt-oss = penalaran: effort low|medium|high, token berpikir ikut max_tokens -> lantai 2048
 if(tools&&tools.length){body.tools=tools;body.tool_choice='auto';}
 return body;
 }
@@ -860,7 +860,7 @@ if(provider==='groq'||provider==='openrouter'){
 const nm=provider==='groq'?'Groq':'OpenRouter';
 if(status===401||status===403)return' (API key '+nm+' salah/expired, cek di Pengaturan)';
 if(status===429)return' (limit gratis '+nm+' habis atau terlalu banyak permintaan — tunggu sebentar atau pakai provider lain)';
-if(status===404)return' (model '+nm+' tidak tersedia — set D.profile.'+provider+'Model ke model yang tersedia)';
+if(status===404)return provider==='groq'?' (model Groq tidak tersedia — Groq menghentikan model lama (Compound & Llama 3.3, 2026). Set D.profile.groqModel untuk chat atau D.profile.groqWebModel untuk cek referensi ke model aktif, mis. openai/gpt-oss-120b)':' (model '+nm+' tidak tersedia — set D.profile.'+provider+'Model ke model yang tersedia)';
 return'';
 }
 return status===401?' (API key salah/expired, cek di Pengaturan)':'';

@@ -71,6 +71,28 @@ const ChatActionUndo = {
     return 'Aksi dibatalkan, data dikembalikan seperti sebelum aksi';
   },
 
+  // S3575b: batalkan beberapa aksi sekaligus (hasil "Konfirmasi semua"), dari yang terbaru. Semua-atau-tidak: bila salah satu gagal, kondisi awal dipulihkan.
+  undoMany(ids) {
+    const list = (ids || []).map(String).filter((id) => ChatActionUndo.has(id));
+    if (!list.length) throw new Error('Tidak ada aksi yang bisa dibatalkan lagi');
+    const order = ChatActionUndo._stack.filter((e) => list.indexOf(e.actionId) >= 0).reverse();
+    const saved = ChatActionUndo._stack.slice();
+    const keys = []; order.forEach((e) => e.keys.forEach((k) => { if (keys.indexOf(k) < 0) keys.push(k); }));
+    const pre = ChatActionUndo._snap(keys);
+    try { order.forEach((e) => ChatActionUndo.undo(e.actionId)); }
+    catch (err) {
+      try { ChatActionUndo._restore(keys, pre); ChatActionUndo._stack = saved; if (typeof save === 'function') save(); if (typeof refreshCurrentPage === 'function') refreshCurrentPage(); } catch (e2) { void e2; }
+      throw err;
+    }
+    return order.length;
+  },
+
+  buttonAllHtml(ids, sumId) {
+    const ok = (ids || []).filter((id) => ChatActionUndo.has(id));
+    if (ok.length < 2) return '';
+    return '<div class="u-mt4"><button class="btn btn-ghost btn-sm" data-action="undoAllChatActions" data-args="' + escapeHtml(JSON.stringify([ok, String(sumId)])) + '">↩️ Batalkan semua (' + ok.length + ')</button></div>';
+  },
+
   buttonHtml(actionId) {
     if (!ChatActionUndo.has(actionId)) return '';
     return '<div class="u-mt4"><button class="btn btn-ghost btn-sm" data-action="undoChatAction" data-args="' + escapeHtml(JSON.stringify([String(actionId)])) + '">↩️ Batalkan</button></div>';
@@ -80,6 +102,7 @@ const ChatActionUndo = {
 async function chatRunActionUndoable(actionId, type, data) {
   return (typeof ChatActionUndo !== 'undefined') ? ChatActionUndo.run(actionId, type, data) : CHAT_ACTION_HANDLERS[type](data);
 }
+function chatActionUndoAllButton(ids, sumId) { return (typeof ChatActionUndo !== 'undefined') ? ChatActionUndo.buttonAllHtml(ids, sumId) : ''; }
 function chatActionUndoButton(actionId) { return (typeof ChatActionUndo !== 'undefined') ? ChatActionUndo.buttonHtml(actionId) : ''; }
 // Dipanggil dinamis oleh dispatcher data-action.
 // eslint-disable-next-line no-unused-vars
@@ -93,4 +116,17 @@ function undoChatAction(actionId) {
     if (typeof toast === 'function') toast('⚠️ ' + ((e && e.message) || 'Gagal membatalkan'));
   }
 }
-if (typeof window !== 'undefined') { window.ChatActionUndo = ChatActionUndo; window.undoChatAction = undoChatAction; }
+// eslint-disable-next-line no-unused-vars
+function undoAllChatActions(ids, sumId) {
+  let list = ids; try { if (typeof ids === 'string') list = JSON.parse(ids); } catch (e) { void e; }
+  try {
+    const n = ChatActionUndo.undoMany(Array.isArray(list) ? list : []);
+    (list || []).forEach((id) => { const c = document.getElementById('chatAction_' + id); if (c) c.innerHTML = '<div class="u-t2">↩️ Dibatalkan</div>'; });
+    const el = document.getElementById('chatActionAll_' + sumId);
+    if (el) el.innerHTML = '<div class="u-fw700">↩️ ' + n + ' aksi dibatalkan</div>';
+    if (typeof toast === 'function') toast('↩️ ' + n + ' aksi dibatalkan');
+  } catch (e) {
+    if (typeof toast === 'function') toast('⚠️ ' + ((e && e.message) || 'Gagal membatalkan'));
+  }
+}
+if (typeof window !== 'undefined') { window.ChatActionUndo = ChatActionUndo; window.undoChatAction = undoChatAction; window.undoAllChatActions = undoAllChatActions; }

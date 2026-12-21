@@ -64,16 +64,19 @@ test('build openai: model non-penalaran (gpt-4.1) tidak diberi parameter reasoni
   assert.strictEqual(body.reasoning, undefined);
   assert.strictEqual(body.max_output_tokens, 8000);
 });
-test('build groq: model sistem compound-mini (pencarian bawaan), tanpa tools, override groqWebModel', () => {
+test('build groq: gpt-oss-120b + browser_search (S3579; compound-mini dihentikan), override groqWebModel', () => {
   const c = makeCtx();
   const a = c.AIWebSearch.build('groq', PROMPT, MSGS, 200);
   assert.strictEqual(a.url, null);
-  assert.strictEqual(a.body.model, 'groq/compound-mini');
-  assert.strictEqual(a.body.tools, undefined);
+  assert.strictEqual(a.body.model, 'openai/gpt-oss-120b');
+  assert.strictEqual(JSON.stringify(a.body.tools), '[{"type":"browser_search"}]');
+  assert.strictEqual(a.body.tool_choice, 'required');
+  assert.strictEqual(a.body.reasoning_effort, 'low');
   assert.strictEqual(a.body.messages[0].role, 'system');
-  assert.strictEqual(a.body.max_tokens, 1024);
-  c.D.profile.groqWebModel = 'groq/compound';
-  assert.strictEqual(c.AIWebSearch.build('groq', PROMPT, MSGS, 2048).body.model, 'groq/compound');
+  assert.strictEqual(a.body.max_completion_tokens, 2048);
+  assert.ok(!('max_tokens' in a.body));
+  c.D.profile.groqWebModel = 'openai/gpt-oss-20b';
+  assert.strictEqual(c.AIWebSearch.build('groq', PROMPT, MSGS, 4096).body.model, 'openai/gpt-oss-20b');
 });
 test('build openrouter: server tool openrouter:web_search (max_results 5), model dari openrouterModel/default', () => {
   const c = makeCtx();
@@ -120,7 +123,7 @@ test('callAIProviderOnce(groq|openrouter, webSearch): endpoint chat completions 
   const g = await c.callAIProviderOnce('groq', 'gsk_x', PROMPT, MSGS, { webSearch: true });
   assert.strictEqual(g.ok, true); assert.strictEqual(g.searched, true);
   assert.strictEqual(c._calls[0].url, 'https://api.groq.com/openai/v1/chat/completions');
-  assert.strictEqual(c._calls[0].body.model, 'groq/compound-mini');
+  assert.strictEqual(c._calls[0].body.model, 'openai/gpt-oss-120b');
   const o = await c.callAIProviderOnce('openrouter', 'sk-or-x', PROMPT, MSGS, { webSearch: true });
   assert.strictEqual(o.ok, true);
   assert.strictEqual(c._calls[1].url, 'https://openrouter.ai/api/v1/chat/completions');
@@ -241,6 +244,6 @@ test('EduFund & PriceReko menampilkan info provider bila dijawab cadangan / tanp
 test('Pengaturan: catatan pencarian web Groq/OpenRouter tampil di daftar provider cadangan', () => {
   const F = makeCtx().AIFailover;
   assert.match(F.PROVIDERS.openrouter.webNote, /kredit/);
-  assert.match(F.PROVIDERS.groq.webNote, /compound-mini/);
+  assert.match(F.PROVIDERS.groq.webNote, /gpt-oss-120b/);
   assert.ok(read('modules/shared/profil-pengaturan.js').includes("meta.webNote"));
 });

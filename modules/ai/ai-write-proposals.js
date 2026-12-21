@@ -75,14 +75,24 @@ const AIWriteProposals = (function () {
       const isNum = spec[k] && spec[k].type === 'number';
       if (data[k] == null || (isNum && !(data[k] > 0))) return { error: 'field wajib "' + k + '" kosong/tidak valid' };
     }
-    // Rujukan nama dicocokkan PERSIS ke data aplikasi: model tidak boleh mengarang tagihan/akun yang tak ada.
-    const has = (arr, pick, v) => (arr || []).some((x) => x && norm(pick(x)) === norm(v));
+    // Rujukan nama dicocokkan ke data aplikasi dengan pencocokan bersama handler (chatNameMatches: typo kecil/singkatan ok): model tidak boleh mengarang
+    // tagihan/akun yang tak ada; ambigu = galat berisi kandidat (agen bertanya ke user); satu cocok = nama dikanonkan ke nama di aplikasi.
     const Dd = (typeof D !== 'undefined' && D) || {};
-    if (type === 'pay_tagihan' && !has(Dd.bills, (x) => x.name, data.name)) return { error: 'tagihan "' + data.name + '" tidak ditemukan' };
-    if (type === 'pay_piutang' && !has((Dd.piutang || []).filter((x) => x && !x.lunas), (x) => x.name, data.name)) return { error: 'piutang belum lunas "' + data.name + '" tidak ditemukan' };
-    if (data.accountName && !has(Dd.accounts, (x) => x.name, data.accountName)) return { error: 'akun "' + data.accountName + '" tidak ditemukan' };
-    if (data.projectName && !has(Dd.renovProjects, (x) => x.name, data.projectName)) return { error: 'proyek "' + data.projectName + '" tidak ditemukan' };
-    if (data.vehicleName && !has(Dd.vehicles, (x) => x.name, data.vehicleName)) return { error: 'kendaraan "' + data.vehicleName + '" tidak ditemukan' };
+    const canon = (arr, pick, field, label) => {
+      const v = data[field]; if (!v) return null;
+      const hit = typeof chatNameMatches === 'function' ? chatNameMatches(arr, pick, v) : (arr || []).filter((x) => x && norm(pick(x)) === norm(v));
+      if (hit.length === 1) { data[field] = pick(hit[0]); return null; }
+      if (hit.length > 1) return { error: label + ' \"' + v + '\" ambigu: ' + hit.slice(0, 6).map(pick).join(', ') + ' — tanyakan ke user yang mana' };
+      return { error: label + ' \"' + v + '\" tidak ditemukan' };
+    };
+    const refChecks = [
+      type === 'pay_tagihan' && ((arr) => canon(arr, (x) => x.name, 'name', 'tagihan'))(Dd.bills),
+      type === 'pay_piutang' && ((arr) => canon(arr, (x) => x.name, 'name', 'piutang belum lunas'))((Dd.piutang || []).filter((x) => x && !x.lunas)),
+      data.accountName && canon(Dd.accounts, (x) => x.name, 'accountName', 'akun'),
+      data.projectName && canon(Dd.renovProjects, (x) => x.name, 'projectName', 'proyek'),
+      data.vehicleName && canon(Dd.vehicles, (x) => x.name, 'vehicleName', 'kendaraan'),
+    ];
+    for (const e of refChecks) if (e && e.error) return e;
     // Pemilik titipan: add_titipan boleh membuat pemilik baru; tipe lain memakai pemilik yang SUDAH ada (resolver handler = satu sumber kebenaran).
     if (data.ownerName && type !== 'add_titipan' && typeof _chatResolveOwnerId === 'function') {
       try { _chatResolveOwnerId(data.ownerName); } catch (e) { return { error: String((e && e.message) || 'pemilik tidak dikenali').slice(0, 200) }; }

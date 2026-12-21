@@ -136,4 +136,22 @@ const AIToolLimits = {
 function aiDiagRefresh() { AIToolLimits.render(); }
 function aiDiagClear() { AIToolLimits.clear(); AIToolLimits.render(); }
 
-if (typeof window !== 'undefined') { window.AIToolLimits = AIToolLimits; window.aiDiagRefresh = aiDiagRefresh; window.aiDiagClear = aiDiagClear; }
+// S3577 (hemat kuota): riwayat chat yang DIKIRIM ke model. Tiap balasan mengirim ulang seluruh riwayat -> boros token/kuota (terutama tier gratis).
+// Aturan: provider tier gratis ketat (Gemini/Groq) 6 pesan terakhir, lainnya 10; pesan LAMA (bukan yang terakhir) membuang blok [[ACTION]] (sudah
+// diproses/dikonfirmasi) dan dipotong panjangnya; pesan terakhir utuh. Riwayat di D.chatHistory TIDAK diubah (hanya salinan yang dikirim).
+function chatHistoryForModel(hist, provider) {
+  const lim = (provider === 'gemini' || provider === 'groq') ? 6 : 10;
+  const h = (hist || []).slice(-lim).map((m) => ({ role: m && m.role === 'assistant' ? 'assistant' : 'user', content: String(m && m.content != null ? m.content : '') }));
+  while (h.length > 1 && h[0].role !== 'user') h.shift();
+  return h.map((m, i) => {
+    if (i === h.length - 1) return m;
+    let c = m.content.replace(/\[\[ACTION\]\][\s\S]*?\[\[\/ACTION\]\]/g, '[usulan aksi]');
+    const cap = m.role === 'assistant' ? 1200 : 800;
+    if (c.length > cap) c = c.slice(0, cap) + ' …[dipotong]';
+    return { role: m.role, content: c };
+  });
+}
+// Batas keluaran jawaban chat: Gemini tetap 4096 (token "berpikir" ikut dihitung di maxOutputTokens), lainnya 2048 (menghemat TPM tier gratis).
+function chatMaxTokensFor(provider) { return provider === 'gemini' ? 4096 : 2048; }
+
+if (typeof window !== 'undefined') { window.AIToolLimits = AIToolLimits; window.aiDiagRefresh = aiDiagRefresh; window.aiDiagClear = aiDiagClear; window.chatHistoryForModel = chatHistoryForModel; window.chatMaxTokensFor = chatMaxTokensFor; }

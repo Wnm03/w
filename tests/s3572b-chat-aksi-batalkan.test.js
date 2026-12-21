@@ -96,3 +96,25 @@ test('wiring: ai-chat.js memakai pembungkus & tidak membesar; build memuat modul
   assert.ok((ai.match(/\n/g) || []).length <= 1503);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'scripts', 'build.js'), 'utf8'), /modules\/ai\/chat-action-undo\.js/);
 });
+
+test('undoMany: batalkan semua hasil Konfirmasi semua, urutan terbaru dulu; tombol hanya bila >=2', async () => {
+  const c = makeCtx();
+  await c.chatRunActionUndoable('b1', 'add_piutang', { name: 'A', amount: 1 });
+  await c.chatRunActionUndoable('b2', 'add_transaksi', { amount: 5 });
+  await c.chatRunActionUndoable('b3', 'add_piutang', { name: 'C', amount: 3 });
+  assert.match(c.ChatActionUndo.buttonAllHtml(['b1', 'b2', 'b3'], 'b1'), /Batalkan semua \(3\)/);
+  assert.strictEqual(c.ChatActionUndo.buttonAllHtml(['b1'], 'b1'), '');
+  assert.strictEqual(c.ChatActionUndo.undoMany(['b1', 'b2', 'b3']), 3);
+  assert.deepStrictEqual(J(c.D.piutang), []); assert.deepStrictEqual(J(c.D.transactions), []); assert.deepStrictEqual(J(c.D.bills), []);
+  assert.strictEqual(c.ChatActionUndo._stack.length, 0);
+});
+test('undoMany semua-atau-tidak: gagal di tengah -> kondisi awal dipulihkan & rekaman utuh', async () => {
+  const c = makeCtx();
+  await c.chatRunActionUndoable('b1', 'add_piutang', { name: 'A', amount: 1 });
+  await c.chatRunActionUndoable('b2', 'add_piutang', { name: 'B', amount: 2 });
+  // aksi b2 (terbaru) bisa dibatalkan, b1 tidak karena data piutang diubah manual setelah b2 dibatalkan? -> simulasikan: ubah manual koleksi lain yang disentuh b1
+  const e1 = c.ChatActionUndo._stack[0]; e1.after.piutang = '[{"x":1}]'; // paksa "after" b1 tak cocok setelah b2 dibatalkan
+  const before = J(c.D.piutang);
+  assert.throws(() => c.ChatActionUndo.undoMany(['b1', 'b2']), /sudah berubah/);
+  assert.deepStrictEqual(J(c.D.piutang), before); assert.strictEqual(c.ChatActionUndo._stack.length, 2);
+});

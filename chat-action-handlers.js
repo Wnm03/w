@@ -3,25 +3,46 @@
 // Isi: MODULE_FEATURES_VERSION (konstanta versi, dicek sinkron oleh diagnostik-versi.js) + CHAT_ACTION_LABELS (label tombol usul per tipe aksi) + CHAT_ACTION_HANDLERS (eksekusi nyata tiap tipe aksi ke D.*, dipanggil dari chat-action.js via chatActionInnerHTML/extractChatAction) + CHAT_ACTION_EDIT_FIELDS (skema field utk form edit usulan sebelum dieksekusi).
 // PENTING: dimuat di GROUP_A build.js, tepat di posisi lama features-budget-laporan-carnotes-pelanggan.js (setelah car-notes.js, sebelum edukasi-dana.js) — urutan load antar file GROUP_A jangan diubah sembarangan.
 
-const MODULE_FEATURES_VERSION='s3571-referensi-ai-multi-provider-3578';
+const MODULE_FEATURES_VERSION='s3580-groq-sitasi-bersih-3590';
 // S2853 — helper resolusi nama -> id untuk aksi chat. Nama yang DISEBUT tapi tidak dikenali/ambigu = error (bukan diam-diam jatuh ke akun pertama).
+// S3574: pencocokan nama bersama (akun/pemilik/tagihan/piutang/proyek/kendaraan). Bertingkat, tingkat pertama yang ada hasilnya dipakai:
+// persis -> tanpa spasi/tanda baca -> mengandung (dua arah) -> semua kata cocok (awalan) -> typo kecil (jarak edit 1; 2 untuk nama panjang).
+// Lebih dari satu hasil pada tingkat itu = ambigu (pemanggil melempar galat berisi kandidat), tidak pernah menebak.
+function _chatNormName(s){return String(s==null?'':s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();}
+function _chatEditDist(a,b,max){
+if(Math.abs(a.length-b.length)>max)return max+1;
+let prev=[];for(let j=0;j<=b.length;j++)prev[j]=j;
+for(let i=1;i<=a.length;i++){const cur=[i];let lo=i;for(let j=1;j<=b.length;j++){const v=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));cur[j]=v;if(v<lo)lo=v;}if(lo>max)return max+1;prev=cur;}
+return prev[b.length];
+}
+function chatNameMatches(list,getName,query){
+const q=_chatNormName(query);if(!q)return [];
+const items=(list||[]).filter(x=>x&&_chatNormName(getName(x)));
+const tier=fn=>items.filter(x=>fn(_chatNormName(getName(x))));
+const qc=q.replace(/ /g,'');
+let h=tier(n=>n===q);if(h.length)return h;
+h=tier(n=>n.replace(/ /g,'')===qc);if(h.length)return h;
+h=tier(n=>n.includes(q)||(n.length>=3&&q.includes(n)));if(h.length)return h;
+const qt=q.split(' ');
+h=tier(n=>{const nt=n.split(' ');return qt.every(t=>nt.some(w=>w===t||(t.length>=3&&w.startsWith(t))));});if(h.length)return h;
+const max=q.length>=8?2:(q.length>=4?1:0);
+if(max)h=tier(n=>_chatEditDist(n,q,max)<=max||n.split(' ').some(w=>w.length>=4&&_chatEditDist(w,q,max)<=max));
+return h;
+}
 function _chatResolveAccountId(name){
-const n=String(name||'').trim().toLowerCase();
-if(!n)return D.accounts[0]?.id||'';
-const hit=D.accounts.filter(a=>a&&a.name&&a.name.trim().toLowerCase()===n);
-const part=hit.length?hit:D.accounts.filter(a=>a&&a.name&&a.name.toLowerCase().includes(n));
+if(!String(name||'').trim())return D.accounts[0]?.id||'';
+const part=chatNameMatches(D.accounts,a=>a.name,name);
 if(part.length===1)return part[0].id;
-if(part.length>1)throw new Error('Nama akun "'+name+'" ambigu: '+part.map(a=>a.name).join(', '));
+if(part.length>1)throw new Error('Nama akun "'+name+'" ambigu: '+part.map(a=>a.name).join(', ')+' — tanyakan ke user akun yang mana');
 throw new Error('Akun "'+name+'" tidak dikenali. Akun yang ada: '+D.accounts.map(a=>a.name).join(', '));
 }
 function _chatResolveOwnerId(name){
 const n=String(name||'').trim().toLowerCase();
 if(!n||/^(self|milik sendiri|pribadi)$/.test(n))return '';
 const list=(typeof DanaTitipanPortfolioAPI!=='undefined'&&typeof DanaTitipanPortfolioAPI.listExistingOwners==='function')?DanaTitipanPortfolioAPI.listExistingOwners():[];
-const exact=list.filter(o=>String(o.ownerName||'').trim().toLowerCase()===n);
-const part=exact.length?exact:list.filter(o=>String(o.ownerName||'').toLowerCase().includes(n));
+const part=chatNameMatches(list,o=>o.ownerName,name);
 if(part.length===1)return String(part[0].ownerId);
-if(part.length>1)throw new Error('Nama pemilik "'+name+'" ambigu: '+part.map(o=>o.ownerName).join(', '));
+if(part.length>1)throw new Error('Nama pemilik "'+name+'" ambigu: '+part.map(o=>o.ownerName).join(', ')+' — tanyakan ke user pemilik yang mana');
 throw new Error('Pemilik titipan "'+name+'" tidak dikenali. Yang ada: '+(list.map(o=>o.ownerName).join(', ')||'-'));
 }
 function _chatOwnerName(ownerId){
@@ -39,14 +60,11 @@ function _chatDateOrEmpty(v){return(v&&/^\d{4}-\d{2}-\d{2}$/.test(String(v))&&!i
 function _chatDateOrToday(v){return _chatDateOrEmpty(v)||todayStr();}
 // S2854 — helper umum aksi baru (pelunasan/bayar, Dana Titipan, Renovasi, stok Cobek).
 function _chatPickByName(list,getName,name,label,describe){
-const n=String(name||'').trim().toLowerCase();
-if(!n)throw new Error(label+' wajib disebut namanya');
-const nm=x=>String(getName(x)||'').trim().toLowerCase();
-const exact=list.filter(x=>nm(x)===n);
-const hit=exact.length?exact:list.filter(x=>nm(x).includes(n));
+if(!String(name||'').trim())throw new Error(label+' wajib disebut namanya');
+const hit=chatNameMatches(list,getName,name);
 if(hit.length===1)return hit[0];
 const show=describe||getName;
-if(hit.length>1)throw new Error(label+' "'+name+'" ambigu: '+hit.map(show).join(', '));
+if(hit.length>1)throw new Error(label+' "'+name+'" ambigu: '+hit.map(show).join(', ')+' — tanyakan ke user yang mana');
 throw new Error(label+' "'+name+'" tidak ditemukan');
 }
 let _chatAutoDialogBusy=false;
@@ -85,7 +103,7 @@ function _chatFindPlainTx(data){
 if(typeof _financeMutationBlockedByStaleState==='function'&&_financeMutationBlockedByStaleState())throw new Error('Data usang — muat ulang aplikasi dulu');
 const amt=Math.round(Number(data.matchAmount))||0,dt=_chatDateOrEmpty(data.matchDate),nt=String(data.matchNote||'').trim().toLowerCase(),cat=String(data.matchCategory||'').trim().toLowerCase();
 if(!amt&&!dt&&!nt&&!cat)throw new Error('Sebutkan transaksi yang dimaksud (nominal/tanggal/catatan/kategori)');
-const hit=(D.transactions||[]).filter(t=>t&&(t.type==='income'||t.type==='expense')&&(!amt||Math.round(Number(t.amount))===amt)&&(!dt||t.date===dt)&&(!nt||String(t.note||'').toLowerCase().includes(nt))&&(!cat||String(t.category||'').toLowerCase()===cat));
+const hit=(D.transactions||[]).filter(t=>t&&(t.type==='income'||t.type==='expense')&&(!amt||Math.round(Number(t.amount))===amt)&&(!dt||t.date===dt)&&(!nt||String(t.note||'').toLowerCase().includes(nt))&&(!cat||_chatNormName(t.category)===_chatNormName(cat)));
 if(!hit.length)throw new Error('Transaksi tidak ditemukan');
 const plain=hit.filter(_chatTxIsPlain);
 if(!plain.length)throw new Error('Transaksi itu bertaut ke fitur lain (renovasi/Shop/tagihan/utang/titipan dsb) — ubah/hapus dari halaman Transaksi supaya data terkait ikut benar');

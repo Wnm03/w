@@ -7,7 +7,7 @@
 //
 // Pencarian dijalankan di SISI SERVER provider (bukan alat buatan app), jadi tanpa CORS/proxy tambahan:
 //   - ChatGPT   : Responses API  POST /v1/responses  + tools:[{type:'web_search'}]  (model gpt-5-mini bisa dioverride D.profile.openaiModel)
-//   - Groq      : chat completions dgn model sistem 'groq/compound-mini' (pencarian bawaan; override D.profile.groqWebModel)
+//   - Groq      : chat completions dgn openai/gpt-oss-120b + tools:[{type:'browser_search'}] (S3579: groq/compound-mini dihentikan 21 Sep 2026; override D.profile.groqWebModel)
 //   - OpenRouter: chat completions + tools:[{type:'openrouter:web_search'}] (server tool; biaya pencarian dipotong dari kredit
 //                 OpenRouter walau modelnya :free)
 // Butir [VERIFIKASI]: bentuk balasan sungguhan tiap provider belum bisa diuji di sandbox (tanpa internet) -> uji di HP.
@@ -18,7 +18,7 @@
 
 const AIWebSearch = {
   OPENAI_URL: 'https://api.openai.com/v1/responses',
-  GROQ_WEB_MODEL: 'groq/compound-mini',
+  GROQ_WEB_MODEL: 'openai/gpt-oss-120b',
   OPENROUTER_MAX_RESULTS: 5,
   TIMEOUT_MS: 90000, // pencarian + penalaran bisa 30-60 dtk; batas 45 dtk milik chat terlalu ketat
 
@@ -49,7 +49,8 @@ const AIWebSearch = {
       return { url: AIWebSearch.OPENAI_URL, body };
     }
     const all = [{ role: 'system', content: String(systemPrompt || '') }].concat(msgs);
-    if (provider === 'groq') return { url: null, body: { model, messages: all, max_tokens: Math.max(mt, 1024) } };
+    // S3579: browser_search hanya didukung gpt-oss-20b/120b/safeguard-20b; reasoning_effort wajib low|medium|high ('low' disarankan Groq untuk pencarian).
+    if (provider === 'groq') return { url: null, body: { model, messages: all, max_completion_tokens: Math.max(mt, 2048), reasoning_effort: 'low', tool_choice: 'required', tools: [{ type: 'browser_search' }] } };
     // openrouter
     return { url: null, body: { model, messages: all, max_tokens: Math.max(mt, 1024), tools: [{ type: 'openrouter:web_search', parameters: { max_results: AIWebSearch.OPENROUTER_MAX_RESULTS } }] } };
   },
@@ -74,8 +75,11 @@ const AIWebSearch = {
       const msg = (ch && ch.message) || {};
       out.text = String(msg.content == null ? '' : msg.content).trim();
       out.incomplete = !!(ch && ch.finish_reason === 'length');
-      if (provider === 'groq') out.searched = Array.isArray(msg.executed_tools) && msg.executed_tools.length > 0;
+      // S3579: browser_search menandai sitasi 【n†Lx-Ly】 di teks; executed_tools tetap dicek (format Compound lama).
+      if (provider === 'groq') out.searched = (Array.isArray(msg.executed_tools) && msg.executed_tools.length > 0) || /【\d+†/.test(out.text);
       else out.searched = Array.isArray(msg.annotations) && msg.annotations.some((a) => a && a.type === 'url_citation');
+      // S3580: penanda sitasi 【n†Lx-Ly】 dibuang dari teks setelah "searched" ditentukan, supaya tak bocor ke sumber/kartu di UI (JSON tetap valid).
+      if (provider === 'groq') out.text = out.text.replace(/\s*【[^】]*】/g, '').trim();
     } catch (e) { void e; }
     return out;
   },

@@ -64,9 +64,9 @@ test('order(): hormati pilihan user, tanpa duplikat, buang id tak dikenal, tamba
   assert.deepStrictEqual(Array.from(F.order()).slice(0, 2), ['groq', 'openai']);
   assert.deepStrictEqual(Array.from(F.moveInOrder('groq', -1)).slice(0, 1), ['groq']); // sudah paling atas: tidak berubah
 });
-test('registry: hanya Claude & Gemini yang mendukung pencarian web; ChatGPT/Groq/OpenRouter berformat OpenAI', () => {
+test('registry: semua provider mendukung pencarian web (S3571); ChatGPT/Groq/OpenRouter berformat OpenAI', () => {
   const F = makeCtx().AIFailover;
-  assert.deepStrictEqual(Object.keys(F.PROVIDERS).filter((p) => F.supportsWeb(p)).sort(), ['claude', 'gemini']);
+  assert.deepStrictEqual(Object.keys(F.PROVIDERS).filter((p) => F.supportsWeb(p)).sort(), ['claude', 'gemini', 'groq', 'openai', 'openrouter']);
   assert.deepStrictEqual(Object.keys(F.PROVIDERS).filter((p) => F.isCompat(p)).sort(), ['groq', 'openai', 'openrouter']);
 });
 test('swapPrimary: key lama diamankan, key provider baru dimuat & dikeluarkan dari daftar cadangan', () => {
@@ -166,16 +166,18 @@ test('exception jaringan di utama dianggap bisa-failover', async () => {
 });
 
 // ---------- provider baru ----------
-test('Groq & OpenRouter: endpoint, model default, max_tokens (bukan max_completion_tokens), tanpa reasoning_effort', async () => {
+test('Groq & OpenRouter: endpoint, model default, max_tokens (bukan max_completion_tokens); Groq gpt-oss: reasoning_effort low + lantai 2048 (S3579)', async () => {
   const c = makeCtx({ respond: () => okCompat('ok') });
   await c.callAIProviderOnce('groq', 'gk', 'sys', [{ role: 'user', content: 'a' }], { maxTokens: 1000 });
   await c.callAIProviderOnce('openrouter', 'ok', 'sys', [{ role: 'user', content: 'a' }], { maxTokens: 1000 });
   const [g, o] = c._calls;
   assert.strictEqual(g.url, 'https://api.groq.com/openai/v1/chat/completions');
-  assert.strictEqual(g.body.model, 'llama-3.3-70b-versatile');
+  assert.strictEqual(g.body.model, 'openai/gpt-oss-120b');
   assert.strictEqual(o.url, 'https://openrouter.ai/api/v1/chat/completions');
   assert.strictEqual(o.body.model, 'meta-llama/llama-3.3-70b-instruct:free');
-  [g, o].forEach((x) => { assert.strictEqual(x.body.max_tokens, 1000); assert.ok(!('max_completion_tokens' in x.body)); assert.ok(!('reasoning_effort' in x.body)); });
+  assert.strictEqual(g.body.max_tokens, 2048); assert.strictEqual(g.body.reasoning_effort, 'low');
+  assert.strictEqual(o.body.max_tokens, 1000); assert.ok(!('reasoning_effort' in o.body));
+  [g, o].forEach((x) => { assert.ok(!('max_completion_tokens' in x.body)); });
 });
 test('OpenAI tetap: max_completion_tokens (floor 4096) + reasoning_effort utk gpt-5; model bisa dioverride per provider', () => {
   const c = makeCtx({ profile: { groqModel: 'llama-3.1-8b-instant' } });

@@ -306,7 +306,8 @@ test('wiring: _chatOne memilih jalur agen hanya via AIAgentProviders.canUse; jal
   assert.ok(/AIAgentProviders\.canUse\(pv\)/.test(blk));
   assert.ok(/callOpenAIWithTools\(_lean\(\)/.test(blk), 'jalur OpenAI-compat tidak dihapus');
   assert.ok(/fallback:\(\)=>callAIProviderOnce\(pv,key,systemPrompt/.test(blk), 'fallback = prompt penuh');
-  assert.ok(/return callAIProviderOnce\(pv,key,systemPrompt,D\.chatHistory\.slice\(-10\),\{\}\);\s*\};/.test(blk), 'jalur lama (saklar mati) utuh');
+  // S3577: riwayat lewat chatHistoryForModel (fallback slice(-10)) + batas keluaran chat
+  assert.ok(/return callAIProviderOnce\(pv,key,systemPrompt,\(typeof chatHistoryForModel==='function'\?chatHistoryForModel\(D\.chatHistory,pv\):D\.chatHistory\.slice\(-10\)\),\{maxTokens:[^}]*\}\);\s*\};/.test(blk), 'jalur lama (saklar mati) utuh');
   // urutan: OpenAI-compat dulu, lalu agen, lalu jalur lama
   assert.ok(blk.indexOf('callOpenAIWithTools') < blk.indexOf('_agentOk(pv))return') && blk.indexOf('_agentOk(pv))return') < blk.lastIndexOf('return callAIProviderOnce'));
 });

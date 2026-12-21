@@ -1,0 +1,5 @@
+PATCH KUMULATIF S3578 (basis = w-main + PATCH-S3571; menggantikan S3572-S3577; build lihat build.js)
+TERAPKAN: salin semua file di zip ini menimpa file yang sama (awalan folder w-main/).
+HAPUS: tidak ada.
+ISI: cek referensi tanpa saklar; Batalkan & Batalkan semua; edit/hapus transaksi; pencocokan nama; e2e s3575; hemat kuota chat;
++ alat baca get_monthly_comparison (modules/ai/ai-read-tools-extra3.js, di balik saklar aiExtraTools yang sama dgn alat gelombang 1-2).

@@ -1,0 +1,8 @@
+PATCH KUMULATIF S3580 (basis = w-main + PATCH-S3571; sudah memuat seluruh isi PATCH-S3578 dan PATCH-S3579; build 3590)
+TERAPKAN: salin semua file di zip ini menimpa file yang sama (awalan folder w-main/).
+HAPUS: tidak ada.
+ISI S3580: cek referensi Groq (browser_search) -> penanda sitasi 【n†Lx-Ly】 dibuang dari teks balasan (modules/ai/ai-web-search.js, parse) setelah "searched" ditentukan, sehingga tidak bocor ke baris sumber/kartu di UI; JSON tetap valid; provider lain tidak disentuh.
+- Tes baru: tests/s3580-groq-sitasi-bersih.test.js
+- Build: node scripts/build.js s3580-groq-sitasi-bersih-3590 (bundle, index/app_production.html, sw.js CACHE_NAME kw-cache-v3590, konstanta versi, FILE-MAP, COVERAGE).
+UJI: unit penuh 12344/12356 lulus (8 gagal bawaan basis zip: CI workflow/lockfile S2428, manifest S2529, hash S256AU, 3 tes UI S3571). Browser (Chromium, jaringan disimulasikan) dgn backup 2026-12-19: chat konfirmasi/Batalkan, alat get_monthly_comparison, failover Gemini 429 -> Groq gpt-oss-120b, cek referensi dgn 6 bentuk balasan.
+BELUM TERUJI: balasan nyata browser_search dari Groq (butuh API key), batas 8K token/menit tier gratis, jalur HP/PWA.

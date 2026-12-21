@@ -14,7 +14,7 @@ const AIFailover = {
     claude: { label: 'Claude', webSearch: true, tools: false, compat: false, keyUrl: 'https://console.anthropic.com', keyPh: 'sk-ant-...' },
     gemini: { label: 'Gemini', webSearch: true, tools: false, compat: false, keyUrl: 'https://aistudio.google.com/apikey', keyPh: 'AIza...' },
     openai: { label: 'ChatGPT', webSearch: true, tools: true, compat: true, url: 'https://api.openai.com/v1/chat/completions', model: 'gpt-5-mini', keyUrl: 'https://platform.openai.com/api-keys', keyPh: 'sk-...' },
-    groq: { label: 'Groq', webSearch: true, webNote: 'via model groq/compound-mini', tools: true, compat: true, url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile', keyUrl: 'https://console.groq.com/keys', keyPh: 'gsk_...' },
+    groq: { label: 'Groq', webSearch: true, webNote: 'via openai/gpt-oss-120b + browser_search', tools: true, compat: true, url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b', keyUrl: 'https://console.groq.com/keys', keyPh: 'gsk_...' },
     openrouter: { label: 'OpenRouter', webSearch: true, webNote: 'pencarian dipotong dari kredit, walau model :free', tools: true, compat: true, url: 'https://openrouter.ai/api/v1/chat/completions', model: 'meta-llama/llama-3.3-70b-instruct:free', keyUrl: 'https://openrouter.ai/keys', keyPh: 'sk-or-...' },
   },
   DEFAULT_ORDER: ['gemini', 'groq', 'openrouter', 'claude', 'openai'],
@@ -56,10 +56,17 @@ const AIFailover = {
     if (!s) return true;
     return s === 429 || s === 402 || s === 401 || s === 403 || s === 404 || s === 529 || (s >= 500 && s <= 599);
   },
-  // Kena limit/saldo/server/key: lewati provider itu 5 menit. Koneksi gagal & 404 tidak di-cooldown.
+  // Kena limit/saldo/server/key/model hilang: lewati provider itu 5 menit. Koneksi gagal tidak di-cooldown.
+  // S3579: 404 (model dihentikan / tak ada akses, mis. Groq compound & llama-3.3 Sep 2026) ikut di-cooldown supaya
+  // model mati tidak dicoba ulang di setiap panggilan.
   _shouldCool(r) {
     const s = Number(r && r.status);
-    return s === 429 || s === 402 || s === 401 || s === 403 || s === 529 || (s >= 500 && s <= 599);
+    return s === 429 || s === 402 || s === 401 || s === 403 || s === 404 || s === 529 || (s >= 500 && s <= 599);
+  },
+  // S3579: potongan pesan galat provider cadangan (satu baris, maks 80 huruf) supaya penyebab 404/429 terlihat, bukan hanya kodenya.
+  _shortMsg(m) {
+    const t = String(m == null ? '' : m).replace(/\s+/g, ' ').trim();
+    return t ? ' — ' + (t.length > 80 ? t.slice(0, 79) + '…' : t) : '';
   },
   markCool(p, now) { AIFailover._cool[p] = (now || Date.now()) + AIFailover.COOLDOWN_MS; },
   isCool(p, now) { return (AIFailover._cool[p] || 0) > (now || Date.now()); },
@@ -179,7 +186,7 @@ const AIFailover = {
     }
     const out = Object.assign({}, first || last || { ok: false, errMsg: 'semua provider gagal' });
     if (tried.length > 1) {
-      out.errMsg = String(out.errMsg || '') + ' — provider cadangan juga gagal: ' + tried.slice(1).map(t => AIFailover.label(t.provider) + (t.status ? ' (' + t.status + ')' : '')).join(', ');
+      out.errMsg = String(out.errMsg || '') + ' — provider cadangan juga gagal: ' + tried.slice(1).map(t => AIFailover.label(t.provider) + (t.status ? ' (' + t.status + ')' + AIFailover._shortMsg(t.errMsg) : '')).join(', ');
     }
     out.tried = tried;
     return out;

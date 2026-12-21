@@ -349,6 +349,7 @@ const GROUP_B = [
   'modules/ai/ai-read-tools.js', // S3434: alat baca AI (read-only) -> AICommandCenter
   'modules/ai/ai-read-tools-extra.js', // S3440: alat baca gelombang 1 (kas, investasi, dana darurat, zakat/pajak); saklar aiExtraTools
   'modules/ai/ai-read-tools-extra2.js', // S3441: alat baca gelombang 2 (kendaraan, BBM, servis, renovasi); saklar aiExtraTools yang sama
+  'modules/ai/ai-read-tools-extra3.js', // S3578: alat baca perbandingan bulan ke bulan (di balik saklar aiExtraTools)
   'modules/ai/ai-write-proposals.js', // S3438: alat propose_action (tidak menulis; hanya usulan -> kartu konfirmasi)
   'modules/ai/chat-action-undo.js', // S3572b: tombol Batalkan untuk aksi chat AI (snapshot koleksi D yang berubah; LIFO)
   'modules/ai/ai-tool-loop.js', // S3434: loop function-calling generik
