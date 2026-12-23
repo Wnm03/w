@@ -118,7 +118,6 @@ transform: none !important;
 --ui-control-min: 44px;
 --ui-card-gap: 12px;
 }
-
 .dashhub-cat-icon,
 .qs-action-icon,
 .keu-fab-action-icon,
@@ -145,15 +144,12 @@ overflow: hidden;
 .keu-fab-action-icon { font-size: 20px; }
 .nav-fab-icon { font-size: 20px; }
 .empty-icon { font-size: 20px; }
-
 .dashhub-cat-icon > svg,
 .qs-action-icon > svg,
 .keu-fab-action-icon > svg,
 .nav-fab-icon > svg { width: 20px; height: 20px; max-width: 100%; }
-
 .btn-row,
 .btn-row3 { min-width: 0; }
-
 .btn-row > .btn,
 .btn-row3 > .btn { min-width: 0; }
 .btn { min-height: var(--ui-control-min); box-sizing: border-box; }
@@ -164,15 +160,12 @@ overflow: hidden;
 .cni-subtab,
 .cnb-subtab,
 .budget-tab-btn { min-height: 40px; box-sizing: border-box; }
-
 .dashhub-cat-head { min-width: 0; }
-
 .dashhub-cat-head > :nth-child(2) { min-width: 0; }
 .dashhub-cat-label,
 .dashhub-cat-desc,
 .card-title { overflow-wrap: anywhere; }
 @media (max-width: 600px) {
-
 .dashhub-cat-icon,
 .qs-action-icon,
 .keu-fab-action-icon,
@@ -189,7 +182,6 @@ min-height: var(--ui-icon-size);
 .btn-row3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 360px) {
-
 .dashhub-cat-icon,
 .qs-action-icon,
 .keu-fab-action-icon,
@@ -202,7 +194,6 @@ min-height: var(--ui-icon-size);
 .btn-row3 { gap: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
-
 .dashhub-cat-icon,
 .qs-action-icon,
 .keu-fab-action-icon,
@@ -301,7 +292,6 @@ color: var(--text);
 [data-theme="graphite"] .shop-stat:nth-child(2) .shop-val,
 [data-theme="graphite"] .shop-stat:nth-child(3) .shop-val { color: var(--text); }
 [data-theme="graphite"] .stat-box .red{ color: var(--accent2); }
-
 [data-theme="graphite"] .tx-item,
 [data-theme="graphite"] .tx-tbl td,
 [data-theme="graphite"] .bill-item,
@@ -634,7 +624,6 @@ gap: 12px;
 }
 .header-brand { font-size: clamp(18px, 4.8vw, 22px); letter-spacing: -0.65px; }
 .header-sub { font-size: 12px; line-height: 1.35; }
-
 .header-badge, .header .btn, .header button { min-height: 36px; }
 .card {
 border-radius: var(--mockup-card-radius);
@@ -681,7 +670,6 @@ padding: 10px 12px;
 }
 textarea { min-height: 84px; }
 label { line-height: 1.35; }
-
 
 .tx-amount, .money, .card-val { font-variant-numeric: tabular-nums; }
 .nav {
@@ -2080,3 +2068,18 @@ html body[data-theme] #page-keuangan .cn-tabs.prime-tabs>.cn-tab.cn-tab{flex:1 1
 .cn-summary-action span{white-space:nowrap;font-size:11px}
 /* S3377 */
 #keuAbsensiGajiCard .btn{white-space:nowrap;flex-shrink:0}
+/* ringkas */
+body .card-title .card-setting-btn{text-transform:none;letter-spacing:normal}
+#page-carnotes#page-carnotes .cn-vehicle-summary{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:6px;align-items:center;padding:8px;margin-bottom:8px}
+#page-carnotes#page-carnotes .cn-vehicle-summary .cn-vehicle-summary-head{grid-column:2;grid-row:1;margin:0}
+#page-carnotes#page-carnotes .cn-vehicle-summary .cn-vehicle-summary-label{display:none}
+#page-carnotes#page-carnotes .cn-vehicle-summary .vehicle-select{grid-column:1;grid-row:1;margin:0}
+#page-carnotes#page-carnotes .cn-vehicle-summary .cn-summary-metrics{grid-column:1/-1}
+#page-carnotes#page-carnotes .cn-vehicle-summary .cn-summary-metric{padding:4px 8px}
+#page-carnotes#page-carnotes .cn-vehicle-summary .cn-summary-metric-source:empty{display:none}
+#page-carnotes#page-carnotes .cn-vehicle-summary .cn-summary-action{min-height:44px}
+body[data-theme="tile"] #dashHubTiles#dashHubTiles>.dt-qa.dt-qa{grid-column:1/-1;margin:0;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px}
+body[data-theme="tile"] .dt-qa>.dashhub-qa-btn{min-width:0;width:auto;padding-inline:2px}
+body[data-theme="tile"] .dt-qa .dashhub-qa-label{white-space:normal;text-align:center;max-width:100%}
+@media(max-width:340px){body[data-theme="tile"] #dashHubTiles .dt-tile{padding:12px 10px}body[data-theme="tile"] #dashHubTiles .dt-tile .dt-big{font-size:16px}}
+body[data-theme="tile"] .dt-qa [data-action="dashHubQaFocusSearch"]{display:none}

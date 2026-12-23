@@ -281,11 +281,17 @@ const due=bills.map(b=>String(b.nextDue||'')).filter(Boolean).sort()[0];
 const near=bills.filter(b=>b.nextDue===due),nearSum=near.reduce((s,b)=>s+(Number(b.amount)||0),0);
 const dd=getDanaDaruratStatus();
 const tile=(page,label,big,sub)=>'<button type="button" class="dt-tile" data-action="showPage" data-args=\'["'+page+'"]\'><span class="dt-label">'+label+'</span><span class="dt-big">'+big+'</span><span class="dt-sub">'+sub+'</span></button>';
+// Ubin: arus uang bulan ini (hitungan sama dgn ringkasan Beranda) + salinan tombol cepat.
+const ubin=document.body.getAttribute('data-theme')==='tile';
+const bln=ubin&&typeof _dashHubMonthTxShared==='function'?_dashHubMonthTxShared():null;
+const arus=bln?'<br><span class="green">Masuk '+rp(bln.inc)+'</span><br><span class="red">Keluar '+rp(bln.exp)+'</span>':'';
+const qa=ubin?document.getElementById('dashHubQuickActions'):null;
+const cepat=qa?'<div class="dashhub-qa-row dt-qa">'+qa.innerHTML+'</div>':'';
 el.innerHTML=(due?'<button type="button" class="dt-due" data-action="showPage" data-args=\'["keuangan"]\'><span class="dt-sub">Perlu dibayar '+escapeHtml(tgl(due))+'</span><span class="dt-big">'+near.length+' tagihan, '+rp(nearSum)+'</span></button>':'')
-+tile('keuangan','Keuangan',rp(saldo),'saldo semua akun')
++tile('keuangan','Keuangan',rp(saldo),'saldo semua akun'+arus)
 +tile('shop','Shop',list(D.cobek).length+' penjualan','terakhir '+escapeHtml(tgl(last(D.cobek))))
 +tile('aset','Aset',list(D.investments).length+' investasi',list(D.debts).length+' utang, '+list(D.piutang).length+' piutang')
 +tile('carnotes','Mobil',list(D.vehicles).length+' kendaraan','BBM terakhir '+escapeHtml(tgl(last(D.bbmLogs))))
 +tile('keuangan','Tagihan',bills.length+' aktif',rp(total))
-+tile('keuangan','Dana Darurat',dd.pct==null?'Belum ada':dd.pct+'%',dd.ada?rp(dd.saved)+' dari '+rp(dd.target):'atur target');
++tile('keuangan','Dana Darurat',dd.pct==null?'Belum ada':dd.pct+'%',dd.ada?rp(dd.saved)+' dari '+rp(dd.target):'atur target')+cepat;
 }

@@ -11,8 +11,8 @@
 > file tapi lupa `node build.js`), jalankan ulang generatornya, JANGAN diedit
 > tangan — editan manual bakal ketimpa lagi di build berikutnya.
 
-Terakhir digenerate: 2026-12-21T00:04:19.363Z
-Total file source: 529 · Total identifier global: 22002
+Terakhir digenerate: 2026-12-22T00:27:32.756Z
+Total file source: 529 · Total identifier global: 22007
 
 ## 1. Urutan load & ringkasan tiap file
 
@@ -24,7 +24,7 @@ bundler menggabungkan semua file jadi `app-bundle-a.min.js`/`app-bundle-b.min.js
 | 1 | `modules/shared/pwa-ux-performance.js` | 946 | _(tidak ada komentar header)_ |
 | 2 | `modules/shared/pwa-production-hardening.js` | 85 | _(tidak ada komentar header)_ |
 | 3 | `modules/shared/modules-render.js` | 1551 | Fungsi render (85 fungsi) dipisah dari app_production.html untuk pemerataan ukuran file. Dipindah ke modules/shared/modules-render.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & … |
-| 4 | `modules/shared/modules-render-b.js` | 1508 | _(tidak ada komentar header)_ |
+| 4 | `modules/shared/modules-render-b.js` | 1509 | _(tidak ada komentar header)_ |
 | 5 | `modules/shared/modals.js` | 33 | S1904 compatibility contract: Kategori Servis (SOT) dan Komponen Servis (SOT) adalah selector canonical. Modal HTML dipisah dari app_production.html untuk pemerataan ukuran file. Dipindah ke modules/shared/modals.js … |
 | 6 | `modules/shared/select-search.js` | 279 | _(tidak ada komentar header)_ |
 | 7 | `modules/shared/modules-calc.js` | 1360 | _(tidak ada komentar header)_ |
@@ -74,7 +74,7 @@ bundler menggabungkan semua file jadi `app-bundle-a.min.js`/`app-bundle-b.min.js
 | 51 | `modules/shared/features-helpers-global-security.js` | 1750 | Helper global (migrasi data, state D, save/load, event dispatcher) Dipindah ke modules/shared/features-helpers-global-security.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama … |
 | 52 | `modules/shared/action-wrappers.js` | 259 | S264 Security Hardening — wrapper functions untuk eks data-onclick. Semua inline handler (data-onclick + new Function()) diganti data-action yang manggil fungsi bernama di sini. Tidak ada logic baru, cuma re-wrap kode … |
 | 53 | `diagnostik-versi.js` | 77 | Domain Diagnostik & Sinkronisasi Versi: snapshot HTML utk self-test (getHtmlSnapshotForSelfTest), cek status sinkron versi produksi vs master (computeProductionSyncStatus), cek status sinkron versi antar file modul … |
-| 54 | `modules/shared/format-tema.js` | 292 | Domain Format Angka & Tema: format rupiah singkat (fmt, mis. "Rp 1.5 jt"), Dipindah ke modules/shared/format-tema.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK … |
+| 54 | `modules/shared/format-tema.js` | 298 | Domain Format Angka & Tema: format rupiah singkat (fmt, mis. "Rp 1.5 jt"), Dipindah ke modules/shared/format-tema.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK … |
 | 55 | `modules/shared/error-handler.js` | 76 | Domain Error Handler Global: tangkap error tak tertangani (uncaught error & Dipindah ke modules/shared/error-handler.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file … |
 | 56 | `modules/shared/helper-teks.js` | 26 | Domain Helper Teks & Kalender: escape karakter HTML berbahaya biar aman Dipindah ke modules/shared/helper-teks.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK … |
 | 57 | `modules/shared/keamanan-pin.js` | 514 | Domain Keamanan: layar PIN (showPinScreen/checkPin/pinPress/pinBack/updatePinDots), Dipindah ke modules/shared/keamanan-pin.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama … |
@@ -3348,6 +3348,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `arrow` | `economic-intelligence/ui/eie-dashboard.js` |
 | `arrow` | `modules/shop/business-flow-presenter-inventory.js` |
 | `arrow` | `modules/shop/business-flow-presenter.js` |
+| `arus` | `modules/shared/format-tema.js` |
 | `as` | `modules/vehicle/service-reminder-vehicle-scope-s2015.js` |
 | `asArray` | `modules/vehicle/ride-activity-metrics.js` |
 | `asArray` | `modules/vehicle/ride-map.js` |
@@ -4069,6 +4070,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `blended` | `modules/vehicle/fuel-state-estimator.js` |
 | `bln` | `modules/asset/aset-misc.js` |
 | `bln` | `modules/asset/aset-emas-impor.js` |
+| `bln` | `modules/shared/format-tema.js` |
 | `bln` | `modules/finance/financial-risk-dashboard-presenter.js` |
 | `blob` | `modules/business/shop-data-io-api.js` |
 | `blob` | `modules/business/kasir.js` |
@@ -5164,6 +5166,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `cells` | `modules/asset/aset-emas-impor.js` |
 | `cells` | `sheets-schema.js` |
 | `cells` | `sheets-sync.js` |
+| `cepat` | `modules/shared/format-tema.js` |
 | `cf` | `modules/asset/aset-misc.js` |
 | `cf` | `modules/finance/tx-list-cashflow.js` |
 | `cf` | `modules/finance/finance-intelligence.js` |
@@ -15814,6 +15817,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `q` | `modules/shop/shop-sot-governance.js` |
 | `q` | `modules/vehicle/service-reminder-vehicle-scope-s2015.js` |
 | `q1` | `modules/vehicle/fuel-state-estimator.js` |
+| `qa` | `modules/shared/format-tema.js` |
 | `qb` | `modules/vehicle/part-crud-s2041.js` |
 | `qc` | `chat-action-handlers.js` |
 | `qd` | `modules/finance/filter-laporan.js` |
@@ -21073,6 +21077,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `u` | `modules/finance/advisor-risk-register.js` |
 | `uangKeluarSekarang` | `modules/finance/worthit.js` |
 | `ubahPolis` | `modules/finance/polis-proteksi.js` |
+| `ubin` | `modules/shared/format-tema.js` |
 | `ui` | `modules/vehicle/vehicle-scanner.js` |
 | `ui` | `modules/vehicle/sparepart-scanner.js` |
 | `uid` | `modules/shared/features-helpers-global-security.js` |

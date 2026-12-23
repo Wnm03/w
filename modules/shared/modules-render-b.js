@@ -238,6 +238,7 @@ try{fn();}catch(e){console.warn('renderDashboard: presenter "'+name+'" gagal dir
 }
 _safeRender('DashboardHubHero',function(){if(typeof DashboardHubHero!=='undefined')DashboardHubHero.render();});
 _safeRender('DashboardHubTickerModern',function(){if(typeof DashboardHubTickerModern!=='undefined')DashboardHubTickerModern.render();});
+_safeRender('DashTiles',function(){if(typeof renderDashTiles==='function')renderDashTiles();});
 _safeRender('DashboardHubOwnershipSummary',function(){if(typeof DashboardHubOwnershipSummary!=='undefined')DashboardHubOwnershipSummary.render();});
 // Finance Dashboard/Forecast/Budget Reko/Cashflow Proj/Financial Goal/Invest Planner/Debt
 // Optimizer/Retirement Planner/Health Score/Risk Dashboard (10 presenter) — DIHAPUS dari live-

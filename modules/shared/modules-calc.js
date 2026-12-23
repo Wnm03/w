@@ -1,6 +1,6 @@
 
 // Dipindah ke modules/shared/modules-calc.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK berubah, cuma lokasi folder).
-const MODULE_CALC_VERSION='s3580-groq-sitasi-bersih-3590';
+const MODULE_CALC_VERSION='s3580-groq-sitasi-bersih-3594';
 // S1845 PERF: reuse the shared transaction-date cache when available. Keep a local
 // fallback so this file remains independently loadable in focused tests/legacy builds.
 function _calcTxDateMs(t){
@@ -1095,7 +1095,7 @@ const delta=s.netWorth-prev.netWorth;
 const pct=prev.netWorth!==0?(delta/Math.abs(prev.netWorth)*100):0;
 deltaHtml=`<div class="tx-meta">${delta>=0?'▲':'▼'} ${fmtFull(Math.abs(delta))} (${delta>=0?'+':'-'}${Math.abs(pct).toFixed(1)}%) vs snapshot sebelumnya</div>${Kekayaan.basisBeda(s,prev)?'<div class="tx-meta">⚠️ Basis berbeda: snapshot sebelumnya masih menghitung dana klien tertahan, jadi selisih ini tidak sebanding.</div>':''}`;
 }
-return `<div class="tx-item"><div class="tx-icon u-bgaccsoft">📸</div><div class="tx-info"><div class="tx-name">${s.date}${s.auto?' <span class="u-fs10 u-t2 u-r6 u-ml4" style="border:1px solid var(--border2);padding:1px 5px">Otomatis</span>':''}</div>${deltaHtml}</div><div class="tx-amount">${fmtFull(s.netWorth)}</div><button class="tx-del" data-action="delWealthSnapshot" data-args="${escapeHtml(JSON.stringify([s.id]))}" aria-label="Hapus">🗑</button></div>`;
+return `<div class="tx-item"><div class="tx-icon u-bgaccsoft"><svg class="ico" aria-hidden="true"><use href="#i-trend"/></svg></div><div class="tx-info"><div class="tx-name">${s.date}${s.auto?' <span class="u-fs10 u-t2 u-r6 u-ml4" style="border:1px solid var(--border2);padding:1px 5px">Otomatis</span>':''}</div>${deltaHtml}</div><div class="tx-amount">${fmtFull(s.netWorth)}</div><button class="tx-del" data-action="delWealthSnapshot" data-args="${escapeHtml(JSON.stringify([s.id]))}" aria-label="Hapus"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg></button></div>`;
 }).join('')+(list.length>WEALTH_SNAPSHOT_SHOW_LIMIT?`<div class="u-tac u-fs12 u-t2" style="padding:8px 0">+${list.length-WEALTH_SNAPSHOT_SHOW_LIMIT} snapshot lebih lama (tidak ditampilkan, tapi tetap tersimpan & ikut dihitung ke growth rate)</div>`:'');
 if(listEl.__snapHtml!==_snapHtml||!listEl.firstChild){listEl.__snapHtml=_snapHtml;listEl.innerHTML=_snapHtml;}
 }

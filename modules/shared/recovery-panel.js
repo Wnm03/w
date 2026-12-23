@@ -124,7 +124,7 @@ const KWRecoveryPanel = {
         + '<div style="font-weight:700;font-size:14px">' + P.esc(c.label) + '</div>'
         + '<div style="font-size:12px;opacity:.75;margin:2px 0 8px">' + P.esc(info) + ' · ' + P.esc(P.fmtSize(c.size)) + (c.when ? ' · ' + P.esc(P.fmtDate(c.when)) : '') + (empty ? ' · kosong' : '') + '</div>'
         + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
-        + (c.ok && !empty ? '<button data-rec="restore" data-id="' + P.esc(c.id) + '" style="' + btn + 'background:#d4b483;color:#1b1b1b">Pulihkan</button>' : '')
+        + (c.ok && !empty ? '<button data-rec="restore" data-id="' + P.esc(c.id) + '" style="' + btn + 'background:#b8bdc4;color:#1b1b1b">Pulihkan</button>' : '')
         + '<button data-rec="dl" data-id="' + P.esc(c.id) + '" style="' + btn + 'background:#2c3047;color:#e8e8ee">Unduh</button></div></div>';
     }).join('') || '<div style="opacity:.75;font-size:13px;margin-bottom:10px">Tidak ada salinan yang terbaca di perangkat/browser ini.</div>';
     root.innerHTML = '<div style="max-width:560px;margin:0 auto">'
@@ -135,7 +135,7 @@ const KWRecoveryPanel = {
       + '<div style="font-weight:700;margin:6px 0 8px">Salinan yang ditemukan di perangkat ini</div>' + rows
       + '<div style="font-weight:700;margin:16px 0 8px">Dari file backup</div>'
       + '<label style="' + btn + 'background:#2c3047;color:#e8e8ee;display:inline-flex;align-items:center">Pilih file .json<input id="kwRecFile" type="file" accept=".json,application/json" style="display:none"></label>'
-      + '<div id="kwRecConfirm" style="display:none;background:#2a2417;border:1px solid #d4b483;border-radius:12px;padding:12px;margin-top:14px"></div>'
+      + '<div id="kwRecConfirm" style="display:none;background:#1f1f1f;border:1px solid #b8bdc4;border-radius:12px;padding:12px;margin-top:14px"></div>'
       + '<div id="kwRecMsg" style="display:none;margin-top:12px;font-size:13px;line-height:1.5"></div>'
       + '</div>';
     root.querySelectorAll('button[data-rec]').forEach((b) => b.addEventListener('click', () => {
@@ -158,7 +158,7 @@ const KWRecoveryPanel = {
     const cn = o.counts || {};
     box.style.display = 'block';
     box.innerHTML = '<div style="font-size:13px;line-height:1.5">Pulihkan <b>' + P.esc(o.label) + '</b> (' + P.esc(cn.transactions || 0) + ' transaksi, ' + P.esc(cn.accounts || 0) + ' akun)? Isi penyimpanan saat ini diamankan dulu, lalu aplikasi dimuat ulang.</div>'
-      + '<div style="display:flex;gap:8px;margin-top:10px"><button id="kwRecYes" style="border:0;border-radius:10px;padding:11px 14px;font-weight:700;min-height:44px;background:#d4b483;color:#1b1b1b">Ya, pulihkan</button><button id="kwRecNo" style="border:0;border-radius:10px;padding:11px 14px;font-weight:700;min-height:44px;background:#2c3047;color:#e8e8ee">Batal</button></div>';
+      + '<div style="display:flex;gap:8px;margin-top:10px"><button id="kwRecYes" style="border:0;border-radius:10px;padding:11px 14px;font-weight:700;min-height:44px;background:#b8bdc4;color:#1b1b1b">Ya, pulihkan</button><button id="kwRecNo" style="border:0;border-radius:10px;padding:11px 14px;font-weight:700;min-height:44px;background:#2c3047;color:#e8e8ee">Batal</button></div>';
     document.getElementById('kwRecNo').addEventListener('click', () => { box.style.display = 'none'; });
     document.getElementById('kwRecYes').addEventListener('click', async () => {
       const yes = document.getElementById('kwRecYes'); if (yes) yes.disabled = true;

@@ -279,3 +279,7 @@ html body .sc-cat-wrap.sc-has-more::after{content:"";position:absolute;top:0;rig
 html body .sc-cat-hint{display:none;font-size:10px;color:var(--text3);text-align:right;margin-top:2px}
 html body .sc-cat-wrap.sc-can-scroll + .sc-cat-hint{display:block}
 html body .sc-cat-status{font-size:11px;color:var(--text2);margin-top:7px}
+/* tema gelap/hitam beraksen abu: tombol utama abu polos (tanpa campuran biru/hijau), teks & ikon gelap */
+body:is([data-theme="dark"],[data-theme="oled"],[data-theme="ringan"],[data-theme="tile"]){--grad-accent:linear-gradient(135deg,var(--accent),var(--accent))}
+html body:is([data-theme="dark"],[data-theme="oled"],[data-theme="ringan"],[data-theme="tile"])[data-theme][data-theme] .btn-primary{background:var(--accent);color:var(--on-accent)}
+body:is([data-theme="dark"],[data-theme="oled"],[data-theme="ringan"],[data-theme="tile"]) .nav-fab-icon .ico{color:black}
