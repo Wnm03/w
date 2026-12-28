@@ -6,18 +6,22 @@ const test = require('node:test');
 const root = path.resolve(__dirname, '..');
 const workflowPath = path.join(root, '.github', 'workflows', 'ci.yml');
 
+// .github adalah folder tersembunyi yang tidak ikut ZIP rilis. Tanpa folder itu tes dilewati (bukan lulus);
+// bila foldernya ada (repo GitHub), kontrak tetap diperiksa penuh, termasuk kalau ci.yml hilang.
+const opts = { skip: fs.existsSync(path.join(root, '.github')) ? false : 'folder .github tidak ada di salinan ini' };
+
 function readWorkflow() {
   return fs.readFileSync(workflowPath, 'utf8');
 }
 
-test('S2428 CI workflow exists and triggers on push and pull_request', () => {
+test('S2428 CI workflow exists and triggers on push and pull_request', opts, () => {
   const workflow = readWorkflow();
   assert.match(workflow, /^name:\s*CI\s*$/m);
   assert.match(workflow, /^\s*push:\s*$/m);
   assert.match(workflow, /^\s*pull_request:\s*$/m);
 });
 
-test('S2428 CI requires a real npm lockfile before npm ci', () => {
+test('S2428 CI requires a real npm lockfile before npm ci', opts, () => {
   const workflow = readWorkflow();
   assert.match(workflow, /package-lock\.json/);
   assert.match(workflow, /npm-shrinkwrap\.json/);
@@ -25,7 +29,7 @@ test('S2428 CI requires a real npm lockfile before npm ci', () => {
   assert.match(workflow, /CI BLOCKED: package-lock\.json or npm-shrinkwrap\.json is required/);
 });
 
-test('S2428 CI runs the repository release-grade check after locked install', () => {
+test('S2428 CI runs the repository release-grade check after locked install', opts, () => {
   const workflow = readWorkflow();
   const installIndex = workflow.indexOf('run: npm ci');
   const checkIndex = workflow.indexOf('run: npm run check');

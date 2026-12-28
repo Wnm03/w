@@ -11,8 +11,8 @@
 > file tapi lupa `node build.js`), jalankan ulang generatornya, JANGAN diedit
 > tangan — editan manual bakal ketimpa lagi di build berikutnya.
 
-Terakhir digenerate: 2026-12-22T00:27:32.756Z
-Total file source: 529 · Total identifier global: 22007
+Terakhir digenerate: 2026-12-28T04:47:52.323Z
+Total file source: 529 · Total identifier global: 22029
 
 ## 1. Urutan load & ringkasan tiap file
 
@@ -24,7 +24,7 @@ bundler menggabungkan semua file jadi `app-bundle-a.min.js`/`app-bundle-b.min.js
 | 1 | `modules/shared/pwa-ux-performance.js` | 946 | _(tidak ada komentar header)_ |
 | 2 | `modules/shared/pwa-production-hardening.js` | 85 | _(tidak ada komentar header)_ |
 | 3 | `modules/shared/modules-render.js` | 1551 | Fungsi render (85 fungsi) dipisah dari app_production.html untuk pemerataan ukuran file. Dipindah ke modules/shared/modules-render.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & … |
-| 4 | `modules/shared/modules-render-b.js` | 1509 | _(tidak ada komentar header)_ |
+| 4 | `modules/shared/modules-render-b.js` | 1510 | _(tidak ada komentar header)_ |
 | 5 | `modules/shared/modals.js` | 33 | S1904 compatibility contract: Kategori Servis (SOT) dan Komponen Servis (SOT) adalah selector canonical. Modal HTML dipisah dari app_production.html untuk pemerataan ukuran file. Dipindah ke modules/shared/modals.js … |
 | 6 | `modules/shared/select-search.js` | 279 | _(tidak ada komentar header)_ |
 | 7 | `modules/shared/modules-calc.js` | 1360 | _(tidak ada komentar header)_ |
@@ -36,10 +36,10 @@ bundler menggabungkan semua file jadi `app-bundle-a.min.js`/`app-bundle-b.min.js
 | 13 | `modules/business/shop-data-io-api.js` | 727 | Bagian B (Shop Import/Export: Scan/PDF/CSV/JSON) dari DESIGN_torsi-vehicle-selector_shop-import-export-2.md. Bagian B (Scan, Import PDF, Import CSV, Import/Export JSON) SUDAH SELESAI 4/4. Sesi ini (lanjutan opsional, … |
 | 14 | `modules/business/kasir.js` | 753 | Modul "🧠 Kasir AI" (v127, kw81-kasir-ai-pos): Dipindah ke modules/business/kasir.js (Sesi 15 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK berubah, cuma lokasi folder). Tab … |
 | 15 | `modules/finance/piutang-utang.js` | 1347 | Domain Piutang & Utang: catatan piutang (uang dipinjamkan), utang (uang dipinjam) beserta status lunas/cicilan, dan DebtStrategy (simulasi strategi pelunasan Avalanche/Snowball). Dipindah ke … |
-| 16 | `modules/finance/pajak-pbb-zakat.js` | 427 | Kalkulator Pajak Bumi & Bangunan (PBB), Zakat (penghasilan, maal, fitrah), Referensi AI (cek harga emas/nisab via AI), Pajak UMKM, dan PPh 21 (Orang Pribadi) Dipindah ke modules/finance/pajak-pbb-zakat.js (Sesi 16 … |
+| 16 | `modules/finance/pajak-pbb-zakat.js` | 432 | Kalkulator Pajak Bumi & Bangunan (PBB), Zakat (penghasilan, maal, fitrah), Referensi AI (cek harga emas/nisab via AI), Pajak UMKM, dan PPh 21 (Orang Pribadi) Dipindah ke modules/finance/pajak-pbb-zakat.js (Sesi 16 … |
 | 17 | `modules/finance/zakat-reminder.js` | 176 | modules/finance/zakat-reminder.js — Zakat Reminder Foundation (sesi lanjutan, antrian AUDIT-DASHBOARD-INSIGHT-COVERAGE.md §2 "Zakat" — dikonfirmasi user: Penghasilan & Maal masuk sesi ini, Fitrah DITUNDA karena butuh … |
-| 18 | `budget.js` | 625 | Anggaran Budget (batas pengeluaran per kategori, tab List/Rekomendasi, drill-down transaksi). Dipisah dari features-budget-laporan-carnotes-pelanggan.js (Sesi 6 restrukturisasi folder, bagian budget/laporan — lihat … |
-| 19 | `car-notes.js` | 1043 | _(tidak ada komentar header)_ |
+| 18 | `budget.js` | 632 | Anggaran Budget (batas pengeluaran per kategori, tab List/Rekomendasi, drill-down transaksi). Dipisah dari features-budget-laporan-carnotes-pelanggan.js (Sesi 6 restrukturisasi folder, bagian budget/laporan — lihat … |
+| 19 | `car-notes.js` | 1064 | _(tidak ada komentar header)_ |
 | 20 | `chat-action-handlers.js` | 540 | Aksi AI Chat/RefAI: label & handler eksekusi usulan aksi dari balasan AI (blok [[ACTION]]). Dipisah dari features-budget-laporan-carnotes-pelanggan.js (Sesi 7 restrukturisasi folder — file lama SELESAI dihapus total, … |
 | 21 | `modules/finance/edukasi-dana.js` | 170 | Dana Pendidikan (EduFund): kalkulator target biaya sekolah/kuliah & nabung/bulan Dipindah ke modules/finance/edukasi-dana.js (Sesi 16 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file … |
 | 22 | `modules/home/hidup-seimbang.js` | 228 | Domain Skor Hidup Seimbang: skor gabungan dari Dana Darurat, DSR cicilan, No-Spend 30 hari, & keseimbangan kerja-istirahat, plus riwayat snapshot bulanan. Dipindah ke modules/home/hidup-seimbang.js (Sesi 13 … |
@@ -74,12 +74,12 @@ bundler menggabungkan semua file jadi `app-bundle-a.min.js`/`app-bundle-b.min.js
 | 51 | `modules/shared/features-helpers-global-security.js` | 1750 | Helper global (migrasi data, state D, save/load, event dispatcher) Dipindah ke modules/shared/features-helpers-global-security.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama … |
 | 52 | `modules/shared/action-wrappers.js` | 259 | S264 Security Hardening — wrapper functions untuk eks data-onclick. Semua inline handler (data-onclick + new Function()) diganti data-action yang manggil fungsi bernama di sini. Tidak ada logic baru, cuma re-wrap kode … |
 | 53 | `diagnostik-versi.js` | 77 | Domain Diagnostik & Sinkronisasi Versi: snapshot HTML utk self-test (getHtmlSnapshotForSelfTest), cek status sinkron versi produksi vs master (computeProductionSyncStatus), cek status sinkron versi antar file modul … |
-| 54 | `modules/shared/format-tema.js` | 298 | Domain Format Angka & Tema: format rupiah singkat (fmt, mis. "Rp 1.5 jt"), Dipindah ke modules/shared/format-tema.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK … |
+| 54 | `modules/shared/format-tema.js` | 299 | Domain Format Angka & Tema: format rupiah singkat (fmt, mis. "Rp 1.5 jt"), Dipindah ke modules/shared/format-tema.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK … |
 | 55 | `modules/shared/error-handler.js` | 76 | Domain Error Handler Global: tangkap error tak tertangani (uncaught error & Dipindah ke modules/shared/error-handler.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file … |
 | 56 | `modules/shared/helper-teks.js` | 26 | Domain Helper Teks & Kalender: escape karakter HTML berbahaya biar aman Dipindah ke modules/shared/helper-teks.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK … |
 | 57 | `modules/shared/keamanan-pin.js` | 514 | Domain Keamanan: layar PIN (showPinScreen/checkPin/pinPress/pinBack/updatePinDots), Dipindah ke modules/shared/keamanan-pin.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama … |
 | 58 | `modules/home/refleksi-selfcare.js` | 346 | Domain Refleksi & Self-Care: Jurnal Syukur, Checklist Self-Care harian Dipindah ke modules/home/refleksi-selfcare.js (Sesi 13 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK … |
-| 59 | `modules/shared/modal-navigasi.js` | 1031 | Domain Modal Generik & Navigasi Halaman: modal konfirmasi/prompt/pilihan/info/pin Dipindah ke modules/shared/modal-navigasi.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama … |
+| 59 | `modules/shared/modal-navigasi.js` | 1060 | Domain Modal Generik & Navigasi Halaman: modal konfirmasi/prompt/pilihan/info/pin Dipindah ke modules/shared/modal-navigasi.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama … |
 | 60 | `modules/shared/scanner-session.js` | 360 | modules/shared/scanner-session.js — ScannerSession (Tahap 5, docs/ PRODUCT_DECISIONS.md § "Scanner — Exclusive Scanner Mode via ScannerSession (FINAL — Sesi 316, PD-007)"). PD-007 — Scanner WAJIB berjalan lewat … |
 | 61 | `modules/business/reset-gaji-mingguan.js` | 170 | Domain Reset Gaji Mingguan: hitung rentang minggu berjalan (getWeekRange), Dipindah ke modules/business/reset-gaji-mingguan.js (Sesi 15 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file … |
 | 62 | `modules/shared/debug-console.js` | 76 | explicit opt-in developer console. Production does not initialize Eruda merely because this module is loaded. The only activation path in this module is the explicit Settings toggle. |
@@ -117,7 +117,7 @@ bundler menggabungkan semua file jadi `app-bundle-a.min.js`/`app-bundle-b.min.js
 | 94 | `modules/finance/tx-list-cashflow.js` | 1281 | domain "List Transaksi (kartu tx, hapus tx), filter Dipindah ke modules/finance/tx-list-cashflow.js (Sesi 16 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK berubah, cuma lokasi … |
 | 95 | `modules/finance/transaksi.js` | 1533 | Form Tambah/Edit Transaksi Keuangan: autocomplete kategori/produk, Dipindah ke modules/finance/transaksi.js (Sesi 16 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK berubah, cuma … |
 | 96 | `modules/finance/transaksi-b.js` | 964 | S2816 (B4): batas kewajaran tanggal transaksi. Tahun salah ketik (mis. 2026 -> 2070) dulu diterima tanpa peringatan dan masuk laporan tahunan/rata-rata/proyeksi. Batas: maksimal 1 tahun ke depan, minimal 1 Jan 2000. |
-| 97 | `modules/shared/profil-pengaturan.js` | 261 | Profil pengguna di Pengaturan: auto-save profil, status Dipindah ke modules/shared/profil-pengaturan.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK berubah, cuma … |
+| 97 | `modules/shared/profil-pengaturan.js` | 262 | Profil pengguna di Pengaturan: auto-save profil, status Dipindah ke modules/shared/profil-pengaturan.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK berubah, cuma … |
 | 98 | `modules/finance/kategori.js` | 249 | Modal Kategori & Subkategori (tambah/edit/hapus, filter tampilan) Dipindah ke modules/finance/kategori.js (Sesi 16 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK berubah, cuma … |
 | 99 | `modules/ai/kategorisasi-ai.js` | 208 | AI Auto-Kategorisasi Transaksi dari Catatan Bebas Dipindah ke modules/ai/kategorisasi-ai.js (Sesi 14 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK berubah, cuma lokasi folder). … |
 | 100 | `modules/finance/tagihan-kalender.js` | 1600 | Modul Tagihan/Bill (CRUD, riwayat, filter, arsip) & Kalender Jatuh Tempo |
@@ -133,9 +133,9 @@ bundler menggabungkan semua file jadi `app-bundle-a.min.js`/`app-bundle-b.min.js
 | 110 | `modules/business/tukang-absensi.js` | 1189 | Domain Tukang (absensi/payroll harian & borongan) ONLY. Dipindah ke modules/business/tukang-absensi.js (Sesi 15 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK berubah, cuma … |
 | 111 | `modules/business/insight-target-mingguan.js` | 71 | S132: Insight Target Mingguan (kirim uang ke istri). Domain BARU, tapi 100% reuse data & fungsi yang sudah ada: - Target = D.profile.kiriman (field "Kiriman Mingguan (Rp)" yang SUDAH ADA di Pengaturan → Profil, dulu … |
 | 112 | `modules/vehicle/car-notes-performance.js` | 109 | _(tidak ada komentar header)_ |
-| 113 | `modules/vehicle/vehicle-core.js` | 1582 | Domain Vehicle core: CRUD kendaraan, KM (log & estimasi konsumsi/rp-per-km), Pajak Kendaraan (STNK tahunan/5-tahunan + SPT Tahunan pribadi), SIM, proactive reminders (dashboard), dan Car Notes tab (filter periode, edit … |
+| 113 | `modules/vehicle/vehicle-core.js` | 1593 | Domain Vehicle core: CRUD kendaraan, KM (log & estimasi konsumsi/rp-per-km), Pajak Kendaraan (STNK tahunan/5-tahunan + SPT Tahunan pribadi), SIM, proactive reminders (dashboard), dan Car Notes tab (filter periode, edit … |
 | 114 | `modules/vehicle/km-lowering-correction.js` | 101 | S2918 / BUG-038: menurunkan KM kendaraan lewat saveKm/commitCurKmEdit. Dipisah dari vehicle-core.js (guard ukuran source <= 1600 baris). HANYA deklarasi fungsi, tanpa efek saat dimuat. Dimuat tepat setelah … |
-| 115 | `modules/vehicle/fuel-price-ref.js` | 243 | modules/vehicle/fuel-price-ref.js — Sesi 749: FuelPriceRef, referensi harga BBM nasional (1 angka per jenis, bukan per SPBU/wilayah) + tombol "Cek Update via AI", pola SAMA PERSIS RefAI … |
+| 115 | `modules/vehicle/fuel-price-ref.js` | 244 | modules/vehicle/fuel-price-ref.js — Sesi 749: FuelPriceRef, referensi harga BBM nasional (1 angka per jenis, bukan per SPBU/wilayah) + tombol "Cek Update via AI", pola SAMA PERSIS RefAI … |
 | 116 | `modules/vehicle/vehicle-catalog.js` | 653 | Parts Catalog (Katalog Suku Cadang), Milestone 0 Phase 1: fondasi murni (storage + CRUD + validation + search + filter), TANPA UI/wiring page baru. PERUBAHAN SESI INI (TASK-007 — Tahap 3 OCR label kemasan, logic saja, … |
 | 117 | `modules/vehicle/vehicle-catalog-write-sot.js` | 65 | canonical write gate for part identity. SOT-3C: all feature write paths that create a part should resolve/create through VehicleCatalog first. Legacy D.partsStock/D.sparepartCats remain compatibility … |
 | 118 | `modules/vehicle/vehicle-catalog-health-sot.js` | 72 | SOT-3D read-only duplicate/identity audit. Tidak melakukan merge/delete/update otomatis. Tujuan: mendeteksi kandidat konflik identitas sebelum rekonsiliasi manual/terkonfirmasi. |
@@ -188,7 +188,7 @@ bundler menggabungkan semua file jadi `app-bundle-a.min.js`/`app-bundle-b.min.js
 | 165 | `modules/vehicle/service-history-reminder-reconciliation-sot.js` | 172 | _(tidak ada komentar header)_ |
 | 166 | `modules/vehicle/service-category-sot-reconciliation-s2007.js` | 188 | _(tidak ada komentar header)_ |
 | 167 | `modules/vehicle/service-category-component-history-audit-s2034.js` | 15 | _(tidak ada komentar header)_ |
-| 168 | `modules/vehicle/sparepart-servis.js` | 1485 | _(tidak ada komentar header)_ |
+| 168 | `modules/vehicle/sparepart-servis.js` | 1511 | _(tidak ada komentar header)_ |
 | 169 | `modules/vehicle/sparepart-servis-ui.js` | 1056 | modules/vehicle/sparepart-servis-ui.js — extracted Sparepart UI/mutation methods Oversized-file refactor Sesi 2. Methods below are moved verbatim from modules/vehicle/sparepart-servis.js and attached after the main … |
 | 170 | `modules/engine/database-api.js` | 845 | modules/engine/database-api.js — Database API, Fase 1 (fondasi murni), Sesi 1/N mengikuti RANCANGAN-ENGINE-DATABASE-IMPORT-FINAL-v3.md. LANGKAH INI SAJA (per keputusan eksplisit: "1 langkah dulu"): migrasi data Vehicle … |
 | 171 | `modules/vehicle/service-master-data.generated.js` | 33 | GENERATED FILE — source: data/database-kategori-komponen-servis.json DO NOT EDIT MANUALLY. Regenerate with scripts/generate-service-master-data.js. S2397: keep checklist groups as the eager runtime representation; … |
@@ -197,7 +197,7 @@ bundler menggabungkan semua file jadi `app-bundle-a.min.js`/`app-bundle-b.min.js
 | 174 | `modules/vehicle/service-history-context-s2018.js` | 146 | _(tidak ada komentar header)_ |
 | 175 | `modules/vehicle/service-history-sot-normalizer.js` | 163 | _(tidak ada komentar header)_ |
 | 176 | `modules/vehicle/service-history-sot-review.js` | 90 | _(tidak ada komentar header)_ |
-| 177 | `modules/vehicle/service-session-sot.js` | 110 | _(tidak ada komentar header)_ |
+| 177 | `modules/vehicle/service-session-sot.js` | 111 | _(tidak ada komentar header)_ |
 | 178 | `modules/vehicle/service-history-audit-package.js` | 174 | _(tidak ada komentar header)_ |
 | 179 | `modules/vehicle/service-event-sot.js` | 169 | _(tidak ada komentar header)_ |
 | 180 | `modules/vehicle/service-history-lifecycle-s2027-s2030-app-main.js` | 62 | _(tidak ada komentar header)_ |
@@ -210,7 +210,7 @@ bundler menggabungkan semua file jadi `app-bundle-a.min.js`/`app-bundle-b.min.js
 | 187 | `modules/vehicle/servis-checklist.js` | 1047 | _(tidak ada komentar header)_ |
 | 188 | `modules/vehicle/service-input-catalog.js` | 157 | satu SoT UI untuk pilihan Kategori Servis + Komponen Servis. Sumber data: SERVICE_CHECKLIST_GROUPS (13 grup / 30 item). Tidak membuat taxonomy baru. Dipakai oleh form Transaksi Keuangan dan modal Car Notes Servis. |
 | 189 | `modules/vehicle/service-history-component-identity-sot.js` | 62 | _(tidak ada komentar header)_ |
-| 190 | `modules/vehicle/servis.js` | 1674 | P10 FIX: transaksi Finance tertaut bisa hilang lebih dulu |
+| 190 | `modules/vehicle/servis.js` | 1675 | P10 FIX: transaksi Finance tertaut bisa hilang lebih dulu |
 | 191 | `modules/vehicle/service-history-checklist-edit-s2036.js` | 128 | _(tidak ada komentar header)_ |
 | 192 | `modules/vehicle/service-history-multicategory-sync-s2037.js` | 123 | _(tidak ada komentar header)_ |
 | 193 | `modules/vehicle/service-reminder-form-sot-s2054.js` | 59 | _(tidak ada komentar header)_ |
@@ -334,7 +334,7 @@ bundler menggabungkan semua file jadi `app-bundle-a.min.js`/`app-bundle-b.min.js
 | 311 | `app-bootstrap.js` | 62 | Titik bootstrap utama app: expose modul-modul ke window (Object.assign) lalu panggil init(). Dipisah dari features-sheets-pwa-selftest.js (Sesi 3 restrukturisasi folder, blok 5 — lihat … |
 | 312 | `modules/shared/feature-icons.js` | 113 | Migrasi Icon Emoji -> SVG (KNOWN-ISSUES.md §4.1 / ROADMAP-v1.1.md #3) Dipindah ke modules/shared/feature-icons.js (Sesi 17-18 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK … |
 | 313 | `modules/dashboard-hub/dashboard-hub-registry.js` | 277 | FEATURE_REGISTRY: sumber data tunggal taksonomi Dipindah ke modules/dashboard-hub/dashboard-hub-registry.js (Sesi 11 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK berubah, cuma … |
-| 314 | `modules/dashboard-hub/dashboard-hub.js` | 1054 | Dashboard Feature Hub (blueprint-dashboard-hub.md §5) Dipindah ke modules/dashboard-hub/dashboard-hub.js (Sesi 11 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK berubah, cuma … |
+| 314 | `modules/dashboard-hub/dashboard-hub.js` | 1083 | Dashboard Feature Hub (blueprint-dashboard-hub.md §5) Dipindah ke modules/dashboard-hub/dashboard-hub.js (Sesi 11 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK berubah, cuma … |
 | 315 | `modules/dashboard-hub/dashboard-hub-search.js` | 131 | Feature Search: cari FITUR/MENU (bukan data Dipindah ke modules/dashboard-hub/dashboard-hub-search.js (Sesi 11 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK berubah, cuma … |
 | 316 | `modules/dashboard-hub/dashboard-hub-favorit.js` | 40 | Favorit (Tahap 3, Langkah 6): storage + service Dipindah ke modules/dashboard-hub/dashboard-hub-favorit.js (Sesi 11 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK berubah, cuma … |
 | 317 | `modules/dashboard-hub/dashboard-hub-favorit-view.js` | 114 | Favorit (Tahap 3, Langkah 7-8): render + Dipindah ke modules/dashboard-hub/dashboard-hub-favorit-view.js (Sesi 11 restrukturisasi folder — lihat docs/FILE-MAP.md & RENCANA-SESI.md; isi & nama file TIDAK berubah, cuma … |
@@ -907,6 +907,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `_cancelBtn` | `modules/finance/transaksi.js` |
 | `_cancelDialogQueue` | `modules/shared/modal-navigasi.js` |
 | `_cancelled` | `modules/shop/cobek-etalase.js` |
+| `_cancelTopCustomDialog` | `modules/shared/modal-navigasi.js` |
 | `_candidate` | `modules/vehicle/honda-oem-service-mapping.js` |
 | `_canonicalBtn` | `modules/shop/cobek-io.js` |
 | `_canonSubName` | `modules/finance/kategori.js` |
@@ -1057,6 +1058,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `_currentKm` | `modules/vehicle/servis-b.js` |
 | `_currentPage` | `modules/shared/modal-navigasi.js` |
 | `_currentRenderKey` | `modules/shared/modal-navigasi.js` |
+| `_CUSTOM_DIALOG_CANCEL` | `modules/shared/modal-navigasi.js` |
 | `_cv` | `modules/vehicle/sparepart-servis-ui.js` |
 | `_d` | `modules/finance/piutang-utang.js` |
 | `_d` | `modules/dashboard-hub/dashboard-hub-overview.js` |
@@ -1425,7 +1427,9 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `_kmEvidence` | `modules/vehicle/servis-c.js` |
 | `_kmFix` | `modules/vehicle/vehicle-core.js` |
 | `_kmIsCurrent` | `modules/vehicle/vehicle-core.js` |
+| `_kmPerMonthDead` | `modules/vehicle/sparepart-servis.js` |
 | `_kp` | `data-health-check.js` |
+| `_kpbRaw` | `modules/vehicle/vehicle-core.js` |
 | `_kwApiKeyKeep` | `modules/shared/backup-restore.js` |
 | `_kwDevTapCount` | `modules/shared/debug-console.js` |
 | `_kwDevTapLast` | `modules/shared/debug-console.js` |
@@ -1582,6 +1586,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `_o` | `modules/finance/tagihan-kalender.js` |
 | `_occ` | `modules/shared/backup-restore.js` |
 | `_ocrWorkerPromise` | `modules/shared/scan-ocr.js` |
+| `_odoDeadVeh` | `modules/vehicle/sparepart-servis.js` |
 | `_offlineWarmAllowed` | `modules/shared/feature-lazy-loader.js` |
 | `_offlineWarmScheduled` | `modules/shared/feature-lazy-loader.js` |
 | `_ok` | `modules/home/renovasi.js` |
@@ -2105,6 +2110,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `_spCatId` | `modules/vehicle/sparepart-servis-ui.js` |
 | `_splitOwnerSettlement` | `modules/finance/filter-laporan.js` |
 | `_spNormalizeComponentAlias` | `modules/vehicle/sparepart-servis.js` |
+| `_spOdometerDeadVehicle` | `modules/vehicle/sparepart-servis.js` |
 | `_spVidEq` | `modules/vehicle/sparepart-servis.js` |
 | `_sraiEsc` | `modules/self-reward/self-reward-ai-widget.js` |
 | `_sraiFmtRp` | `modules/self-reward/self-reward-ai-widget.js` |
@@ -3453,6 +3459,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `atomic` | `modules/finance/renov-modal-flow.js` |
 | `atomicOutbox` | `modules/shared/features-helpers-global-security.js` |
 | `attachHistory` | `modules/vehicle/sparepart-servis-ui.js` |
+| `attention` | `modules/dashboard-hub/dashboard-hub.js` |
 | `attr` | `modules/vehicle/ride-map.js` |
 | `ATTR_FORM_MAP` | `modules/shop/cobek-etalase.js` |
 | `attrCode` | `modules/shop/generic/product-repository.js` |
@@ -7073,6 +7080,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `draftNominal` | `modules/asset/investasi-view.js` |
 | `draftRow` | `modules/asset/aset-owners.js` |
 | `draftRow` | `modules/asset/investasi-view.js` |
+| `draw` | `car-notes.js` |
 | `drop` | `modules/vehicle/service-session-mutation-s2047.js` |
 | `drop` | `modules/vehicle/vehicle-trend-api.js` |
 | `drop` | `modules/vehicle/fuel-maintenance-engine.js` |
@@ -7761,6 +7769,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `estimatedUnallocated` | `modules/asset/aset-owners.js` |
 | `estimatedUnallocated` | `modules/finance/dana-titipan-aggregation-api.js` |
 | `estimateKmPerDay` | `modules/vehicle/vehicle-core.js` |
+| `estimateKmPerMonthForVehicle` | `modules/vehicle/sparepart-servis.js` |
 | `estimateRpPerKm` | `modules/vehicle/vehicle-core.js` |
 | `estimateServiceDateISO` | `modules/vehicle/vehicle-core.js` |
 | `estimationLimited` | `modules/vehicle/fuel-state-estimator.js` |
@@ -9418,6 +9427,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `histRow` | `modules/asset/aset.js` |
 | `histRows` | `modules/business/sewakios.js` |
 | `histToggleEl` | `modules/business/tukang-absensi.js` |
+| `hit` | `budget.js` |
 | `hit` | `car-notes.js` |
 | `hit` | `chat-action-handlers.js` |
 | `hit` | `modules/asset/aset.js` |
@@ -9703,6 +9713,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `id` | `modules/finance/worthit.js` |
 | `id` | `modules/shared/owner-registry.js` |
 | `id` | `modules/shared/custodian-registry.js` |
+| `id` | `modules/shared/modal-navigasi.js` |
 | `id` | `modules/finance/tx-renov.js` |
 | `id` | `modules/finance/transaksi.js` |
 | `id` | `modules/shared/backup-restore.js` |
@@ -10273,6 +10284,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `isAbsensi` | `modules/business/payroll-absensi.js` |
 | `isAccLinkedToAsset` | `modules/finance/akun.js` |
 | `isAccOwnershipSelf` | `modules/finance/akun.js` |
+| `isActive` | `modules/dashboard-hub/dashboard-hub.js` |
 | `isAliranKlien` | `modules/home/renovasi.js` |
 | `isAliranKlienOnlySafe` | `modules/finance/akun.js` |
 | `isAliranKlienSafe` | `modules/finance/akun.js` |
@@ -11062,6 +11074,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `kmMax` | `modules/vehicle/service-history-audit-package.js` |
 | `kmMin` | `modules/vehicle/service-history-audit-package.js` |
 | `kmNow` | `modules/vehicle/service-legacy-maintenance.js` |
+| `kmPerBulan` | `modules/vehicle/vehicle-core.js` |
 | `kmPerDay` | `modules/vehicle/vehicle-core.js` |
 | `kmPerDay` | `modules/vehicle/sparepart-servis-b.js` |
 | `kmPerDay` | `modules/vehicle/servis-b.js` |
@@ -11849,6 +11862,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `liveIds` | `modules/shared/features-helpers-global-security.js` |
 | `lk` | `modules/asset/investasi-list-view.js` |
 | `lm` | `modules/asset/aset.js` |
+| `lo` | `modules/vehicle/sparepart-servis.js` |
 | `lo` | `modules/asset/investasi.js` |
 | `load` | `modules/shared/pwa-ux-performance.js` |
 | `load` | `modules/shared/features-helpers-global-security.js` |
@@ -12095,6 +12109,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `manifest` | `pwa-setup.js` |
 | `manifest` | `lifeos/ui/plugins.js` |
 | `manual` | `modules/business/tukang-absensi.js` |
+| `manual` | `modules/vehicle/sparepart-servis.js` |
 | `manual` | `modules/shared/self-test-cases-a.js` |
 | `manualBulan` | `modules/shared/self-test-cases-a.js` |
 | `manualCandidates` | `modules/finance/tx-bbm.js` |
@@ -13581,6 +13596,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `odometerBackstepCount` | `modules/vehicle/vehicle-core.js` |
 | `odometerCheck` | `modules/finance/tx-servis.js` |
 | `odometerCheck` | `modules/vehicle/servis.js` |
+| `odometerMati` | `modules/vehicle/vehicle-core.js` |
 | `odometerStale` | `modules/vehicle/fuel-state-estimator.js` |
 | `odometerStale` | `modules/vehicle/fuel-card.js` |
 | `odometerStaleHtml` | `modules/vehicle/fuel-card.js` |
@@ -14502,6 +14518,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `page` | `modules/shared/modules-render-b.js` |
 | `page` | `modules/shared/modal-navigasi.js` |
 | `page` | `modules/vehicle/vehicle-catalog-import.js` |
+| `page` | `modules/dashboard-hub/dashboard-hub.js` |
 | `PAGE_NAV_IDX` | `modules/dashboard-hub/dashboard-hub.js` |
 | `pageEl` | `modules/shared/modal-navigasi.js` |
 | `pageEl` | `self-test.js` |
@@ -14870,6 +14887,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `pend` | `modules/asset/investasi-view.js` |
 | `pendek` | `modules/shared/modules-calc.js` |
 | `pending` | `modules/shop/cobek-order.js` |
+| `pending` | `car-notes.js` |
 | `pending` | `modules/asset/aset-owners.js` |
 | `pending` | `modules/asset/aset-misc.js` |
 | `pending` | `modules/shared/features-helpers-global-security.js` |
@@ -17974,6 +17992,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `scope` | `modules/vehicle/servis-b.js` |
 | `scope` | `ai-chat.js` |
 | `scope` | `self-test.js` |
+| `scope` | `modules/dashboard-hub/dashboard-hub.js` |
 | `scope` | `modules/shared/a11y-enhancer.js` |
 | `scoped` | `modules/shared/scan-ocr.js` |
 | `scoped` | `modules/vehicle/sparepart-servis-ui.js` |
@@ -19228,6 +19247,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `stack` | `modules/shared/modal-navigasi.js` |
 | `stage` | `modules/shared/keamanan-pin.js` |
 | `stage` | `modules/shared/restore-progress.js` |
+| `staged` | `modules/dashboard-hub/dashboard-hub.js` |
 | `staged` | `modules/finance/finance-event-outbox.js` |
 | `stages` | `modules/vehicle/service-history-lifecycle-s2027-s2030-app-main.js` |
 | `stale` | `modules/shared/modal-navigasi.js` |
@@ -21346,6 +21366,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `v` | `modules/vehicle/vehicle-service-reminder-sot.js` |
 | `v` | `modules/vehicle/vehicle-sot-fleet-integrity.js` |
 | `v` | `modules/vehicle/service-interval-sot.js` |
+| `v` | `modules/vehicle/sparepart-servis.js` |
 | `v` | `modules/vehicle/sparepart-servis-b.js` |
 | `v` | `modules/vehicle/servis.js` |
 | `v` | `modules/vehicle/servis-b.js` |
@@ -22257,6 +22278,7 @@ bisa dipanggil sebagai "global" dari file manapun lewat bundel gabungan.
 | `WealthTargetCanonicalWriter` | `modules/finance/wealth-target-canonical-writer.js` |
 | `web` | `modules/shared/profil-pengaturan.js` |
 | `web` | `modules/ai/ai-failover.js` |
+| `webNote` | `modules/shared/profil-pengaturan.js` |
 | `weekDays` | `modules/shared/modules-render-b.js` |
 | `weekDays` | `modules/business/reset-gaji-mingguan.js` |
 | `weekDays` | `lifeos/adapters/today-adapter.js` |

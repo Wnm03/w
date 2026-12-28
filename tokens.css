@@ -123,7 +123,7 @@ html body .dashhub-qa-btn[aria-label="Cari Fitur"]{display:none}
 }
 @media (min-width:900px){:root{--card-pad-up:6px;--card-radius-up:4px}}
 html body[data-theme="dark"],html body[data-theme="light"]{--density:1;--card-pad:14px;--card-radius:14px;--font-num:"Space Grotesk",sans-serif}
-html body[data-theme="graphite"]{--density:.8;--card-pad:10px;--card-radius:10px;--font-num:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
 html body[data-theme="modern"]{--density:.8;--card-pad:10px;--card-radius:10px;--font-num:var(--font-mono)}
 /* kartu: padding/radius/jarak bawah hanya dari token. Kartu dalam grup Pengaturan tidak ikut */
 html body[data-theme] .card{padding:calc(var(--card-pad) + var(--card-pad-up));border-radius:calc(var(--card-radius) + var(--card-radius-up))}
@@ -134,7 +134,7 @@ html body[data-theme] :is(.stat-val,.tx-amount,.shop-price-final,.shop-price-str
 html body[data-theme="modern"]{--text2:#62625f}
 
 /* FASE 5C (S2770) — layar kunci PIN: token tema, umpan balik salah-PIN, kontras pesan. Tanpa */
-html body[data-theme="dark"],html body[data-theme="graphite"]{--pin-error:#f87171}
+html body[data-theme="dark"]{--pin-error:#f87171}
 html body[data-theme="light"],html body[data-theme="modern"]{--pin-error:#b91c1c}
 html body[data-theme] #pinLockMsg{color:var(--pin-error);text-align:center;margin-bottom:var(--space-3)}
 html body[data-theme] .pin-dots{gap:var(--space-4);margin:var(--space-5) 0 var(--space-3)}

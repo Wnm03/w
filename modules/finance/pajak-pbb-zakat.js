@@ -119,6 +119,7 @@ const zakat=wajib?Math.round(incomeBulan*0.025):0;
 const statusEl=document.getElementById('zpStatus');
 if(statusEl){statusEl.textContent=wajib?'Wajib Zakat':'Belum Wajib (di bawah nisab)';statusEl.style.color=wajib?'var(--accent3)':'var(--text2)';}
 const jumlahEl=document.getElementById('zpJumlah');if(jumlahEl)jumlahEl.textContent=fmtFull(zakat);
+Zakat._syncCatatBtn('zpCatatBtn',zakat>0);
 },
 hitungMaal(){
 const pz=D.pajakZakat;
@@ -178,6 +179,7 @@ const statusEl=document.getElementById('zmStatus');
 const wajib=cukupNisab&&haulOk;
 if(statusEl){statusEl.textContent=wajib?'Wajib Zakat':(cukupNisab?'Sudah nisab, tunggu haul':'Belum Wajib');statusEl.style.color=wajib?'var(--accent3)':'var(--text2)';}
 const jumlahEl=document.getElementById('zmJumlah');if(jumlahEl)jumlahEl.textContent=fmtFull(wajib?Math.round(totalHarta*0.025):0);
+Zakat._syncCatatBtn('zmCatatBtn',!!wajib&&Math.round(totalHarta*0.025)>0);
 const haulEl=document.getElementById('zmHaulInfo');if(haulEl)haulEl.textContent=haulMsg;
 },
 // S3413: utang yg wajib dibayar dalam <=12 bulan: utang manual + Buku Utang + sum(cicilan: amount x min(sisaTenor,12)).
@@ -189,12 +191,14 @@ hitungFitrah(){
 const jiwa=Math.max(1,parseInt(document.getElementById('zfJiwa').value)||1);
 document.getElementById('zfTotal').textContent=fmtFull(jiwa*D.pajakZakat.zakatFitrahPerJiwa);
 },
+// S3597: tombol Catat meredup (aria-disabled) saat kewajiban Rp 0; tetap bisa diketuk -> toast menjelaskan alasannya (tidak ada pencatatan Rp 0).
+_syncCatatBtn(id,aktif){const b=document.getElementById(id);if(!b||typeof b.setAttribute!=='function')return;if(aktif)b.removeAttribute('aria-disabled');else b.setAttribute('aria-disabled','true');},
 async catatDibayar(jenis){
 if(typeof _financeMutationBlockedByStaleState==='function'&&_financeMutationBlockedByStaleState())return;
 const jumlahStr=jenis==='penghasilan'?document.getElementById('zpJumlah').textContent:document.getElementById('zmJumlah').textContent;
 const jumlah=parsePzNum(jumlahStr);
 if(jumlah<=0){toast('⚠️ Belum ada kewajiban zakat untuk dicatat');return;}
-if(!await askConfirm('Catat pembayaran zakat '+(jenis==='penghasilan'?'penghasilan':'maal')+' sebesar '+fmtFull(jumlah)+'? Otomatis tercatat sebagai pengeluaran di Keuangan.',{danger:false,okText:'Ya, Catat',icon:'🕌'}))return;
+if(!await askConfirm('Catat pembayaran zakat '+(jenis==='penghasilan'?'penghasilan':'maal')+' sebesar '+fmtFull(jumlah)+'? Otomatis tercatat sebagai pengeluaran di Keuangan'+(D.accounts[0]&&D.accounts[0].name?', mengurangi saldo akun "'+D.accounts[0].name+'"':'')+'.',{danger:false,okText:'Ya, Catat',icon:'🕌'}))return;
 D.pajakZakat.zakatLog.unshift({id:uid(),jenis,tanggal:todayStr(),jumlah});
 const zakatTx={id:uid(),type:'expense',amount:jumlah,category:'Tagihan',subcategory:'',accountId:D.accounts[0]?.id||'',payMethod:'tunai',note:'Zakat '+(jenis==='penghasilan'?'Penghasilan':'Maal'),date:todayStr()}; if(typeof FinanceTxSOT!=='undefined') FinanceTxSOT.create(zakatTx); else throw new Error('FINANCE_TX_SOT_REQUIRED');
 if(jenis==='maal')D.pajakZakat.haulMaalMulai=todayStr();
@@ -263,7 +267,7 @@ if(btn){btn.disabled=true;btn.textContent='🔍 Mencari...';}
 try{
 const r=await callAIProviderRaw(RefAI.systemPrompt(),[{role:'user',content:'Cari & kasih 3 angka referensi zakat/emas terbaru sesuai format JSON yang diminta.'}],{maxTokens:2048,webSearch:true});
 if(!r.ok){
-const label=provider==='gemini'?'Gemini':'Claude';
+const label=typeof aiProviderLabel==='function'?aiProviderLabel(provider):String(provider);
 document.getElementById('refAiBody').innerHTML=`<div class="empty"><div class="empty-icon"></div><div class="empty-text">Gagal hubungi ${label}: ${escapeHtml(r.errMsg||'error tidak diketahui')}${aiErrorHint(provider,r.status)}</div></div>`;
 return;
 }
@@ -278,6 +282,7 @@ RefAI.renderDraft();
 // S3413: "terakhir dicek" cuma dicatat kalau cek BERHASIL (dulu di finally -> error limit pun dianggap sudah dicek).
 D.pajakZakat.refCheckedAt=todayStr();
 save();
+{const _v=typeof AIWebSearch!=='undefined'?AIWebSearch.viaLine(r,provider):'';const _bb=document.getElementById('refAiBody');if(_v&&_bb)_bb.insertAdjacentHTML('afterbegin','<div class="u-fs12t2 u-mb8">'+escapeHtml(_v)+'</div>');} // S3571: info penyedia (cadangan / tanpa jejak pencarian)
 }catch(e){
 document.getElementById('refAiBody').innerHTML=`<div class="empty"><div class="empty-icon"></div><div class="empty-text">Gagal cek: ${escapeHtml(e.message||String(e))}</div></div>`;
 }finally{

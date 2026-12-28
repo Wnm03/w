@@ -68,7 +68,7 @@ if(btn){btn.disabled=true;btn.textContent='🔍 Mencari...';}
 try{
 const r=await callAIProviderRaw(FuelPriceRef.systemPrompt(),[{role:'user',content:'Cari & kasih harga BBM Pertamina terbaru (6 jenis) sesuai format JSON yang diminta.'}],{maxTokens:2048,webSearch:true});
 if(!r.ok){
-const label=provider==='gemini'?'Gemini':'Claude';
+const label=typeof aiProviderLabel==='function'?aiProviderLabel(provider):String(provider);
 document.getElementById('fuelRefBody').innerHTML=`<div class="empty"><div class="empty-icon"></div><div class="empty-text">Gagal hubungi ${label}: ${escapeHtml(r.errMsg||'error tidak diketahui')}${aiErrorHint(provider,r.status)}</div></div>`;
 return;
 }
@@ -80,6 +80,7 @@ return;
 }
 FuelPriceRef._draft=parsed;
 FuelPriceRef.renderDraft();
+{const _v=typeof AIWebSearch!=='undefined'?AIWebSearch.viaLine(r,provider):'';const _bb=document.getElementById('fuelRefBody');if(_v&&_bb)_bb.insertAdjacentHTML('afterbegin','<div class="u-fs12t2 u-mb8">'+escapeHtml(_v)+'</div>');} // S3571
 // S3569: "terakhir dicek" hanya dicatat bila cek BERHASIL (dulu di finally -> error/limit API pun dianggap sudah dicek; pola sama RefAI S3413).
 FuelPriceRef._ensureStore();
 D.fuelPriceRef.lastCheckedAt=todayStr();

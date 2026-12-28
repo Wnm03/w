@@ -181,11 +181,12 @@ list.innerHTML=order.map((p,i)=>{
 const meta=AIFailover.PROVIDERS[p];
 const key=AIFailover.backupKey(p);
 const web=meta.webSearch?' · pencarian web ✓':'';
+const webNote=meta.webNote?`<div class="u-fs11 u-t2">ℹ️ ${escapeHtml(meta.webNote)}</div>`:''; // S3571: catatan mis. Groq/OpenRouter
 return `<div class="fg u-mb6"><label class="fl" for="sBkKey_${p}">${i+1}. ${escapeHtml(meta.label)}${web}</label>
 <div class="u-flex u-gap8"><input class="fi" id="sBkKey_${p}" type="password" autocomplete="off" placeholder="${escapeHtml(meta.keyPh)}" value="${escapeHtml(key)}" data-onchange="saveAIBackupKey" data-onchange-args='["${p}","$value"]'>
 <button type="button" class="btn btn-ghost btn-sm" data-action="moveAIFailoverProvider" data-args='["${p}",-1]' aria-label="Naikkan prioritas ${escapeHtml(meta.label)}"${i===0?' disabled':''}>↑</button>
 <button type="button" class="btn btn-ghost btn-sm" data-action="moveAIFailoverProvider" data-args='["${p}",1]' aria-label="Turunkan prioritas ${escapeHtml(meta.label)}"${i===order.length-1?' disabled':''}>↓</button></div>
-<div class="u-fs11 u-t2">Key: <a class="u-cacc hint-ext-link" href="${escapeHtml(meta.keyUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(meta.keyUrl.replace('https://',''))}</a></div></div>`;
+<div class="u-fs11 u-t2">Key: <a class="u-cacc hint-ext-link" href="${escapeHtml(meta.keyUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(meta.keyUrl.replace('https://',''))}</a></div></div>${webNote}</div>`;
 }).join('');
 }
 function saveAIBackupKey(provider,value){

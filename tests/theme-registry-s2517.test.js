@@ -8,8 +8,8 @@ const index=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
 const prod=fs.readFileSync(path.join(ROOT,'app_production.html'),'utf8');
 const css=fs.readFileSync(path.join(ROOT,'styles.css'),'utf8');
 const tema=fs.readFileSync(path.join(ROOT,'modules/shared/format-tema.js'),'utf8');
-const CANONICAL=['dark','light','auto','modern', 'graphite', 'tile', 'oled', 'ringan'];
-const RETIRED=['ocean','stone','slate','mono','sand','ink','sage','fresh','minimal','pro'];
+const CANONICAL=['dark','light','auto','modern','tile'];
+const RETIRED=['ocean','stone','slate','mono','sand','ink','sage','fresh','minimal','pro','oled','graphite','ringan'];
 
 test('S2517 canonical theme set is intentionally small and distinct',()=>{
   for(const t of CANONICAL) assert.match(index,new RegExp(`data-args='\\["${t}"\\]' data-t="${t}"`));
@@ -23,7 +23,7 @@ for(const t of RETIRED){
 }
 
 test('S2517 theme aliases migrate safely to canonical themes',()=>{
-  for(const [legacy,canonical] of Object.entries({ocean:'dark',stone:'light',slate:'graphite',mono:'light',sand:'light',ink:'graphite',sage:'light',fresh:'light',minimal:'modern',pro:'graphite'}))
+  for(const [legacy,canonical] of Object.entries({ocean:'dark',stone:'light',slate:'dark',mono:'light',sand:'light',ink:'dark',sage:'light',fresh:'light',minimal:'modern',pro:'dark',oled:'dark',graphite:'dark',ringan:'dark'}))
     assert.match(tema,new RegExp(`${legacy}\\s*:\\s*['"]?${canonical}['"]?`));
 });
 

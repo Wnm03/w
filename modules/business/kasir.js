@@ -251,14 +251,14 @@ return`<div class="kasir-tile kasir-tile-row ${stockLvl}${habis&&!preorderAktif?
         <div class="kasir-tile-name">${escapeHtml(p.name)}</div>
         <div class="kasir-tile-stock">${habis?(preorderAktif?'Stok habis · PREORDER':'Stok habis'):'Stok '+p.stock+ShopUI.unitSuffix(p)}</div>
       </div>
-      <div class="kasir-tile-price">${fmt(harga)}</div>
+      <div class="kasir-tile-price${harga>0?'':' kasir-tile-price-empty'}">${harga>0?fmt(harga):'Harga belum diisi'}</div>
       ${badge}
     </div>`;
 }
 return`<div class="kasir-tile ${stockLvl}${habis&&!preorderAktif?' kasir-tile-disabled':''}${preorderAktif&&habis?' kasir-tile-preorder':''}${inCart?' kasir-tile-active':''}"${rowAttrs}>
       ${priceWarn}
       <div class="kasir-tile-name">${escapeHtml(p.name)}</div>
-      <div class="kasir-tile-price">${fmt(harga)}</div>
+      <div class="kasir-tile-price${harga>0?'':' kasir-tile-price-empty'}">${harga>0?fmt(harga):'Harga belum diisi'}</div>
       <div class="kasir-tile-stock">${habis?(preorderAktif?'Stok habis · PREORDER':'Stok habis'):'Stok '+p.stock+ShopUI.unitSuffix(p)}</div>
       ${inCart?`<div class="kasir-tile-badge">${inCart.qty}</div>`:''}
     </div>`;

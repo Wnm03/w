@@ -227,6 +227,9 @@ return '<div class="fg"><label class="fl">Kapasitas Baterai (kWh)</label><input 
 const legacyChecked=v&&v.serviceMaintenanceProfile&&v.serviceMaintenanceProfile.mode==='legacy'?' checked':'';
 return '<div class="fg"><label class="fl">Interval Servis (KM)</label><input type="number" class="fi" id="vehInterval" placeholder="3000" inputmode="numeric" value="'+(vehIntervalSotValue(v,'oli-mesin','Oli Mesin')||'')+'"></div>'
 +'<label style="display:flex;align-items:flex-start;gap:8px;margin:-2px 0 12px;cursor:pointer"><input type="checkbox" id="vehLegacyServiceMode"'+legacyChecked+'><span><b>🛠️ Motor lama — mode maintenance Car Notes</b><span style="display:block;font-size:10px;color:var(--text2);margin-top:2px;line-height:1.45">Pakai riwayat servis + KM aktual sebagai baseline. Tidak membuat jadwal KPB motor baru.</span></span></label>'
++'<label style="display:flex;align-items:flex-start;gap:8px;margin:-2px 0 6px;cursor:pointer"><input type="checkbox" id="vehOdometerMati"'+(v&&v.odometerMati===true?' checked':'')+'><span><b>🔧 Speedometer/odometer mati</b><span style="display:block;font-size:10px;color:var(--text2);margin-top:2px;line-height:1.45">Pengingat servis memakai TANGGAL saja: interval KM dikonversi ke bulan lewat rata-rata KM/bulan dari riwayat servis.</span></span></label>'
++'<div class="fg"><label class="fl">KM per bulan (opsional, kosong = hitung dari riwayat)</label><input type="number" class="fi" id="vehKmPerBulan" placeholder="mis. 700" inputmode="numeric" value="'+((v&&v.kmPerBulan)||'')+'">'
++'<div style="font-size:10px;color:var(--text2);margin-top:4px">'+((v&&v.id&&typeof estimateKmPerMonthForVehicle==='function'&&estimateKmPerMonthForVehicle(v.id))?('Perkiraan saat ini: ±'+Math.round(estimateKmPerMonthForVehicle(v.id))+' km/bulan'):'Belum cukup riwayat servis (min. 2 catatan berjarak ≥60 hari) untuk memperkirakan')+'</div></div>'
 +_vehCapacityFieldsHtml(v);
 }
 let _vehMaintenanceTemplateRenderToken=0;
@@ -400,6 +403,10 @@ if(!name){toast('⚠️ Isi nama kendaraan');return;}
 const ownRawV=document.getElementById('vehOwnership')?.value;
 const ownership=(typeof OwnershipEngine!=='undefined'&&OwnershipEngine.isValidType(ownRawV))?OwnershipEngine.normalize(ownRawV):(typeof OwnershipEngine!=='undefined'?OwnershipEngine.DEFAULT:'SELF');
 const legacyServiceMode=jenis==='motor'&&!!document.getElementById('vehLegacyServiceMode')?.checked;
+// S3597: odometer mati -> pengingat servis berbasis tanggal (lihat computeServiceUrgency). Hanya motor yang menampilkan kontrolnya.
+const odometerMati=jenis==='motor'&&!!document.getElementById('vehOdometerMati')?.checked;
+const _kpbRaw=parseFloat(document.getElementById('vehKmPerBulan')?.value);
+const kmPerBulan=odometerMati&&Number.isFinite(_kpbRaw)&&_kpbRaw>0&&_kpbRaw<=20000?Math.round(_kpbRaw):null;
 let interval,oliTrans=null,batteryCapacity=null;
 // Kapasitas angkut (kg/m3) — cuma ada di DOM utk jenis motor/mobil (lihat
 // _vehCapacityFieldsHtml() di atas), TIDAK ADA utk listrik. Opsional: kosong
@@ -442,6 +449,8 @@ if(capacityKg)current.capacityKg=capacityKg;else delete current.capacityKg;
 if(capacityM3)current.capacityM3=capacityM3;else delete current.capacityM3;
 if(fuelTankCapacityLiter)current.fuelTankCapacityLiter=fuelTankCapacityLiter;else delete current.fuelTankCapacityLiter;
 if(linkedAsset)current.assetId=linkedAsset.id;else delete current.assetId;
+if(odometerMati)current.odometerMati=true;else delete current.odometerMati;
+if(kmPerBulan)current.kmPerBulan=kmPerBulan;else delete current.kmPerBulan;
 return current;
 });
 if(jenis==='motor'&&legacyServiceMode&&typeof ServiceLegacyMaintenance!=='undefined')ServiceLegacyMaintenance.activate(v.id,{source:'vehicle-edit'});
@@ -481,6 +490,8 @@ const selectedTemplateNew=_readVehMaintenanceTemplateSelection();
 if(selectedTemplateNew)newVeh.maintenanceTemplate=selectedTemplateNew;
 else if(typeof VehicleMaintenanceTemplateEngine!=='undefined')newVeh.maintenanceTemplate=await VehicleMaintenanceTemplateEngine.build({vehicleType:jenis,name,modelId:newVeh.modelId,modelName:newVeh.modelDisplayName||name,year:newVeh.modelYear,variant:newVeh.modelVariant,engineCc:newVeh.modelEngineCc,catalogId:newVeh.catalogId||null,vehicleId:newVeh.id});
 if(linkedAsset)newVeh.assetId=linkedAsset.id;
+if(odometerMati)newVeh.odometerMati=true;
+if(kmPerBulan)newVeh.kmPerBulan=kmPerBulan;
 if(typeof VehicleCanonicalWriter==='undefined')throw new Error('VehicleCanonicalWriter unavailable');
 VehicleCanonicalWriter.create(newVeh);
 if(jenis==='motor'&&legacyServiceMode&&typeof ServiceLegacyMaintenance!=='undefined')ServiceLegacyMaintenance.activate(newId,{source:'vehicle-create'});

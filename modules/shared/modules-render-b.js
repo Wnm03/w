@@ -950,7 +950,8 @@ if(activeTab==='insight'){
     if(typeof FuelCompare!=='undefined')FuelCompare.render();
     if(typeof FuelTrendDashboard!=='undefined')FuelTrendDashboard.render();
   }else{
-    if(typeof FuelCard!=='undefined')FuelCard.render();
+    // S3600: saat pembukaan pertama, FuelCard ikut digambar oleh BBM.renderTrendSoon() sesudah frame pertama.
+    if(typeof FuelCard!=='undefined'&&!(typeof BBM!=='undefined'&&typeof BBM._isFirstPaint==='function'&&BBM._isFirstPaint()))FuelCard.render();
     renderBbmList();
   }
 }else if(activeTab==='servis'){

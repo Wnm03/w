@@ -769,10 +769,31 @@ function resolveServiceStatusMeta(score){
   if(n<=0.30)return{code:'mendekati',label:'Mendekati',icon:'🔵',severity:1};
   return{code:'aman',label:'Aman',icon:'🟢',severity:0};
 }
+// S3597: mode "odometer mati" (v.odometerMati===true). KM tidak lagi dipercaya (macet di angka terakhir), jadi interval KM
+// dikonversi ke BULAN memakai rata-rata KM/bulan: v.kmPerBulan manual, atau dihitung dari riwayat servis kendaraan itu
+// (selisih KM terbesar-terkecil / rentang bulan, min. 60 hari). Tanpa estimasi yang bisa dipercaya -> tetap 'Belum diketahui'
+// (tidak mengarang angka). Interval bulan/hari yang sudah ada pada komponen TIDAK diubah.
+function _spOdometerDeadVehicle(vehicleId){
+  const v=(typeof D!=='undefined'&&D&&Array.isArray(D.vehicles))?D.vehicles.find(x=>x&&_spVidEq(x.id,vehicleId)):null;
+  return v&&v.odometerMati===true?v:null;
+}
+function estimateKmPerMonthForVehicle(vehicleId,rowsOpt){
+  const v=_spOdometerDeadVehicle(vehicleId);
+  const manual=v?Number(v.kmPerBulan):NaN;
+  if(Number.isFinite(manual)&&manual>0)return manual;
+  const rows=(Array.isArray(rowsOpt)?rowsOpt:(typeof D!=='undefined'&&D&&Array.isArray(D.servisLogs)?D.servisLogs:[])).filter(s=>s&&_spVidEq(s.vehicleId,vehicleId)&&s.km!==null&&s.km!==undefined&&s.km!==''&&Number.isFinite(Number(s.km))&&Number(s.km)>0&&parseServiceDateOnly(s.date));
+  if(rows.length<2)return null;
+  let lo=null,hi=null;
+  rows.forEach(s=>{const k=Number(s.km),t=parseServiceDateOnly(s.date).getTime();if(lo===null||t<lo.t)lo={t,k};if(hi===null||t>hi.t)hi={t,k};});
+  const days=(hi.t-lo.t)/86400000,dk=hi.k-lo.k;
+  if(!(days>=60)||!(dk>0))return null;
+  return dk/(days/30.4368);
+}
 function computeServiceUrgency({vehicleId,cat,curKm,kmPerDay,nowISO,historyRows}={}){
+const _odoDeadVeh=_spOdometerDeadVehicle(vehicleId);
 // S2040: existing/legacy motorcycle mode uses actual action history as the
 // baseline. New-bike/KPB milestones are intentionally outside Car Notes.
-if(typeof ServiceLegacyMaintenance!=='undefined'&&ServiceLegacyMaintenance&&typeof ServiceLegacyMaintenance.isLegacy==='function'&&ServiceLegacyMaintenance.isLegacy(vehicleId)){
+if(!_odoDeadVeh&&typeof ServiceLegacyMaintenance!=='undefined'&&ServiceLegacyMaintenance&&typeof ServiceLegacyMaintenance.isLegacy==='function'&&ServiceLegacyMaintenance.isLegacy(vehicleId)){
   const cid=cat&&(cat.serviceComponentId||cat.componentId||cat.id)||null;
   if(cid&&typeof ServiceLegacyMaintenance.evaluateComponent==='function'){
     const legacy=ServiceLegacyMaintenance.evaluateComponent(vehicleId,cid,cat,{now:nowISO||new Date(),vehicle:{id:vehicleId,currentOdometer:Number.isFinite(curKm)?curKm:null}});
@@ -839,7 +860,12 @@ if(conditionOnly){
 const currentKm=curKm===null||curKm===undefined||curKm===''?null:(Number.isFinite(Number(curKm))&&Number(curKm)>=0?Number(curKm):null);
 const kmPerDaySafe=Number.isFinite(kmPerDay)&&kmPerDay>0?kmPerDay:null;
 const candidates=[];
+const _kmPerMonthDead=_odoDeadVeh?estimateKmPerMonthForVehicle(vehicleId,historyRows):null;
 const addCandidate=(action,intervalKm,lastFilter,intervalMonths,intervalDays)=>{
+  if(_odoDeadVeh){ // S3597: KM tidak dipercaya -> sumbu KM dimatikan; interval KM jadi bulan bila komponen belum punya bulan/hari
+    if(!(intervalMonths>0)&&!(intervalDays>0)&&intervalKm>0&&_kmPerMonthDead>0)intervalMonths=Math.max(1,Math.round(intervalKm/_kmPerMonthDead));
+    intervalKm=0;
+  }
   const hasKm=intervalKm>0, hasMonths=intervalMonths>0, hasDays=intervalDays>0;
   if(!hasKm&&!hasMonths&&!hasDays)return;
   let lastKm=null,lastDate=null,latestHistory=null;

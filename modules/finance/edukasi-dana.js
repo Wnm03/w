@@ -140,7 +140,7 @@ Kalau tidak yakin/tidak ketemu, isi value null & jelaskan di source. JANGAN meng
 try{
 const r=await callAIProviderRaw(sysPrompt,[{role:'user',content:'Cari & kasih estimasi biaya sesuai format JSON yang diminta.'}],{maxTokens:1024,webSearch:true});
 if(!r.ok){
-const label=provider==='gemini'?'Gemini':'Claude';
+const label=typeof aiProviderLabel==='function'?aiProviderLabel(provider):String(provider);
 toast('❌ Gagal hubungi '+label+': '+(r.errMsg||'error tidak diketahui'));
 return;
 }
@@ -153,7 +153,7 @@ return;
 }
 document.getElementById('eduBiayaHariIni').value=Math.round(Number(item.value));
 EduFund.updatePreview();
-toast(`✅ Estimasi terisi: ${fmtFull(Math.round(Number(item.value)))} — 📌 ${item.source||'sumber tidak disebutkan'}${item.tanggal?' · '+item.tanggal:''}. Cek ulang ke sumber resmi ya!`,8000);
+toast(`✅ Estimasi terisi: ${fmtFull(Math.round(Number(item.value)))} — 📌 ${item.source||'sumber tidak disebutkan'}${item.tanggal?' · '+item.tanggal:''}. Cek ulang ke sumber resmi ya!`+((typeof AIWebSearch!=='undefined'&&AIWebSearch.viaLine(r,provider))?'\n'+AIWebSearch.viaLine(r,provider):''),8000);
 }catch(e){
 toast('❌ Gagal cek: '+(e.message||String(e)));
 }

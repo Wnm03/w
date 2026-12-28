@@ -1183,7 +1183,7 @@ openModal('renovAiModal');
 try{
 const r=await callAIProviderRaw(RenovAI.systemPrompt(),[{role:'user',content:RenovAI.buildUserPrompt(p)}],{maxTokens:1200});
 if(!r.ok){
-const label=provider==='gemini'?'Gemini':'Claude';
+const label=typeof aiProviderLabel==='function'?aiProviderLabel(provider):String(provider);
 document.getElementById('renovAiBody').innerHTML=`<div class="empty"><div class="empty-icon"></div><div class="empty-text">Gagal hubungi ${label}: ${escapeHtml(r.errMsg||'error tidak diketahui')}${aiErrorHint(provider,r.status)}</div></div>`;
 return;
 }

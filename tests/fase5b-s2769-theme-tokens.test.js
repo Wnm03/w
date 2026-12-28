@@ -14,9 +14,9 @@ test('S2769: blok FASE 5B ada dan tanpa !important', () => {
   assert.doesNotMatch(css, /!important/);
 });
 
-test('S2769: token per tema (Dark/Light lega, Graphite/Modern padat)', () => {
+test('S2769: token per tema (Dark/Light lega, Modern padat; Graphite dihapus)', () => {
   assert.match(block, /body\[data-theme="dark"\],html body\[data-theme="light"\]\{--density:1;--card-pad:14px;--card-radius:14px;--font-num:"Space Grotesk",sans-serif\}/);
-  assert.match(block, /body\[data-theme="graphite"\]\{--density:\.8;--card-pad:10px;--card-radius:10px;--font-num:ui-monospace,/);
+  assert.doesNotMatch(block, /body\[data-theme="graphite"\]\{/);
   assert.match(block, /body\[data-theme="modern"\]\{--density:\.8;--card-pad:10px;--card-radius:10px;--font-num:var\(--font-mono\)\}/);
 });
 

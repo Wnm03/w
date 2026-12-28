@@ -23,10 +23,3 @@ test('graphite mockup system covers controls, modal, empty state and ledger dens
   }
   assert.doesNotMatch(css, /\[data-theme="graphite"\][^{]*\{[^}]*--accent3:\s*#[0-9a-f]{6}/i);
 });
-
-test('graphite theme is registered in both HTML entry points', () => {
-  assert.match(index, /data-args='\["graphite"\]'/);
-  assert.match(prod, /data-args='\["graphite"\]'/);
-  assert.equal((index.match(/data-args='\["graphite"\]'/g) || []).length, 1);
-  assert.equal((prod.match(/data-args='\["graphite"\]'/g) || []).length, 1);
-});

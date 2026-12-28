@@ -378,7 +378,7 @@ const ServisChecklist = {
     return result;
   },
 
-  closeCatalogPicker() { const box=typeof document!=='undefined'?document.getElementById('servisChecklistCatalogPicker'):null; if(box)box.remove(); },
+  closeCatalogPicker() { const box=typeof document!=='undefined'?document.getElementById('servisChecklistCatalogPicker'):null; if(box)box.remove();if(typeof _syncNavVisibilityForModals==='function')_syncNavVisibilityForModals(); },
 
   getItemCost(itemId) {
     const found = this.findItemById(itemId);

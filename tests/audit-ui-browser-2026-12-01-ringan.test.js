@@ -143,7 +143,7 @@ test('V3/V10/V5: CSS spanduk Mobil, judul Pengaturan, ikon Atur, tombol Shop', (
   const css = read('modern-ui-layer.css');
   assert.ok(css.includes('.pwa-domain-car .pwa-domain-hero{display:flex'));
   assert.ok(css.includes('.card-title:has(> svg.ico:only-child){justify-content:flex-start}'));
-  assert.ok(css.includes('[data-theme="graphite"] .card-title .card-collapse-toggle'));
+  // tema Graphite dihapus (S3596+): aturan khusus Graphite tidak lagi diharapkan ada.
   assert.ok(css.includes('#dashCashProjSettingsToggle,.card-setting-btn{display:inline-flex'));
   assert.ok(css.includes('#page-shop .btn.btn-ghost.btn-full.btn-sm.u-mb8{background:transparent'));
 });

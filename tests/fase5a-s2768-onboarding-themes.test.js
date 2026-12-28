@@ -9,6 +9,6 @@ for (const f of ['index.html', 'app_production.html']) {
   test(`S2768: ${f} onboarding menawarkan hanya tema kanonik`, () => {
     const sel = read(f).split('id="ob_tema"')[1].split('</select>')[0];
     const vals = [...sel.matchAll(/value="([a-z]+)"/g)].map((m) => m[1]);
-    assert.deepEqual(vals, ['dark', 'light', 'auto', 'graphite', 'modern']);
+    assert.deepEqual(vals, ['dark', 'light', 'auto', 'modern']);
   });
 }

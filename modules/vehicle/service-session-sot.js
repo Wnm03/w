@@ -89,6 +89,7 @@
     if(ids.length<2){if(typeof global.toast==='function')global.toast('⚠️ Pilih minimal 2 riwayat');return {ok:false,code:'need_two_records'};}
     const result=linkManual(ids,type);
     const box=document.getElementById('servisSessionSotMergeModal'); if(box)box.remove();
+    if(typeof _syncNavVisibilityForModals==='function')_syncNavVisibilityForModals();
     if(result.ok&&typeof global.toast==='function')global.toast('✅ Riwayat digabung menjadi satu sesi servis');
     else if(typeof global.toast==='function')global.toast('⚠️ Sesi tidak digabung: '+result.code);
     return result;
@@ -102,7 +103,7 @@
     box.innerHTML='<div class="modal"><div class="modal-handle"></div><div class="modal-title"><span>🔗 Gabungkan Riwayat Menjadi Sesi</span><button aria-label="Tutup" class="modal-close" data-action="ServiceSessionSOT.closeMerge">✕</button></div><div style="font-size:11px;color:var(--text2);line-height:1.55;margin-bottom:10px">Kandidat ditemukan dari bukti tanggal+KM/transaksi/batch. Centang hanya riwayat yang benar-benar satu pekerjaan. ID lama tetap dipertahankan.</div><div style="max-height:240px;overflow:auto;border:1px solid var(--border2);border-radius:10px;padding:8px">'+rows.map(s=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--border2);font-size:11px"><input type="checkbox" data-sot-session-id="${escapeHtml(String(s.id))}" checked><span><b>${escapeHtml(s.item||'Tanpa nama')}</b><br><span style="color:var(--text2)">${escapeHtml(s.date||'')} · ${s.km==null?'':escapeHtml(String(s.km))+' km'} · ${Number(s.cost||0).toLocaleString('id-ID')} </span></span></label>`).join('')+'</div><div style="font-size:11px;font-weight:700;margin:10px 0 7px">Jenis pekerjaan</div><div style="display:flex;gap:7px;flex-wrap:wrap">'+jobs.map(j=>`<button type="button" class="btn btn-ghost btn-sm" data-action="ServiceSessionSOT.confirmSelectedMerge" data-args="${escapeHtml(JSON.stringify([j.id]))}">${escapeHtml(j.label)}</button>`).join('')+'</div><button type="button" class="btn btn-ghost btn-full" style="margin-top:10px" data-action="ServiceSessionSOT.closeMerge">Batal</button></div>';
     document.body.appendChild(box); return box;
   }
-  function closeMerge(){const box=document.getElementById('servisSessionSotMergeModal');if(box)box.remove();}
+  function closeMerge(){const box=document.getElementById('servisSessionSotMergeModal');if(box)box.remove();if(typeof _syncNavVisibilityForModals==='function')_syncNavVisibilityForModals();}
 
   const api={VERSION,JOB_TYPES,jobType,normalize,records,candidateGroups,sessionGroups,linkManual,setJobType,renderReview,openMerge,confirmSelectedMerge,closeMerge};
   global.ServiceSessionSOT=api; if(typeof module!=='undefined')module.exports=api;

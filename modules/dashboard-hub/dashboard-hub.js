@@ -726,6 +726,28 @@ const DashboardHub = {
     }
   },
 
+  // S3604: render PERTAMA bertahap (hero sinkron; sisanya sesudah frame pertama, satu per setTimeout).
+  // Render berikutnya & lingkungan tanpa requestAnimationFrame tetap sinkron. Token membatalkan antrean.
+  _runHomeSteps(steps) {
+    const token = (this._homeRenderToken = (this._homeRenderToken || 0) + 1);
+    const page = document.getElementById('page-dashboard-hub');
+    const isActive = () => !!(page && page.classList && page.classList.contains('active'));
+    const staged = !this._homeRendered && typeof requestAnimationFrame === 'function' && typeof setTimeout === 'function' && isActive();
+    this._homeRendered = true;
+    if (!staged) { steps.forEach((step) => step()); return; }
+    const scope = typeof kwRenderScope === 'function' ? kwRenderScope : (fn) => fn();
+    const runNext = (i) => {
+      if (token !== this._homeRenderToken) return;
+      // Pindah halaman: buang tanda cache showPage() supaya kunjungan berikutnya merender penuh.
+      if (!isActive()) { if (page.dataset) delete page.dataset.kwNavRenderedVersion; return; }
+      try { scope(steps[i]); } catch (e) { console.warn('DashboardHub: render bertahap gagal:', e); }
+      if (i + 1 < steps.length) setTimeout(() => runNext(i + 1), 0);
+      // DashboardInsightDedup membungkus render(); jadwalkan ulang setelah isi lengkap.
+      else if (typeof DashboardInsightDedup !== 'undefined') DashboardInsightDedup.schedule();
+    };
+    requestAnimationFrame(() => setTimeout(() => runNext(0), 0));
+  },
+
   render() {
     // S1920 — Mobile dashboard shell integrity: the Hero + Quick Actions are
     // canonical always-visible blocks. If a stale class/style/hidden attribute
@@ -767,19 +789,25 @@ const DashboardHub = {
     // sama dgn LifeOSHome.render()/DashboardHubFavoritView.render() di atas —
     // tidak mengubah baris manapun sebelum ini.
     if (typeof DashboardHubHero !== 'undefined') DashboardHubHero.render();
-    // RENCANA-MODERNISASI-UI s636: tambahan murni, pola sama dgn
-    // DashboardHubHero.render() di atas -- tidak mengubah baris lain.
-    // Visibilitas 100% didelegasikan ke CSS (lihat komentar di atas
+    // Ticker: visibilitas 100% didelegasikan ke CSS (lihat komentar di atas
     // DashboardHubTickerModern), jadi dipanggil selalu tanpa cek tema.
-    if (typeof DashboardHubTickerModern !== 'undefined') DashboardHubTickerModern.render();
-    // Pusat Perhatian lintas-domain (PriorityEngine, dikelompokkan per domain).
-    // Fallback ke kartu lama (tagihan/servis/backup) kalau presenter baru belum dimuat.
-    if (typeof DashboardHubOverview !== 'undefined') DashboardHubOverview.renderAttention();
-    else if (typeof DashboardAttentionReadOnly !== 'undefined') DashboardAttentionReadOnly.render();
-
-    // Render only the active Hub section. Hidden Insight/Widget presenters are
-    // intentionally lazy and will be populated when the user opens that tab.
-    this.renderSection(activeSection);
+    // Pusat Perhatian lintas-domain (PriorityEngine) dgn fallback ke kartu lama.
+    // Hanya section Hub yang aktif yang dirender (Insight/Widget lazy).
+    this._homeSectionStale = false;
+    const attention = () => {
+      if (typeof DashboardHubOverview !== 'undefined') DashboardHubOverview.renderAttention();
+      else if (typeof DashboardAttentionReadOnly !== 'undefined') DashboardAttentionReadOnly.render();
+    };
+    const section = () => {
+      if (this._homeSectionStale) return;
+      this.renderSection(activeSection);
+    };
+    const steps = [() => { if (typeof DashboardHubTickerModern !== 'undefined') DashboardHubTickerModern.render(); }];
+    // Ringkasan: kartu perhatian & tile berbagi hitungan kendaraan lewat kwRenderScope, jadi SATU langkah
+    // (dipisah, tile dihitung ulang: terukur +±130 ms di CPU 4x).
+    if (activeSection === 'ringkasan') steps.push(() => { attention(); section(); });
+    else steps.push(attention, section);
+    this._runHomeSteps(steps);
 
     // Summary Cards (Sprint 1 Tahap 5, lihat DASHBOARD-SUMMARY.md). Tambahan
     // murni, pola sama dgn DashboardHubHero.render() di atas — tidak
@@ -924,6 +952,7 @@ const DashboardHub = {
     const allowed = ['ringkasan', 'fitur', 'widget', 'insight'];
     const next = allowed.includes(tab) ? tab : 'ringkasan';
     try { localStorage.setItem('dashHubSectionTab', next); } catch (_e) { /* storage blocked: UI still changes */ }
+    this._homeSectionStale = true; // S3604: jangan timpa tab baru dari antrean render pertama
     this.applySectionTab(next);
     this.renderSection(next);
   },

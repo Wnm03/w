@@ -87,6 +87,8 @@ function _resolveDialog(store,overlayId,val){
 const el=document.getElementById(overlayId);
 el.classList.remove('open');
 _focusTrapDeactivate(el);
+// S3598: form bisa sudah tertutup selagi dialog ini masih terbuka (mis. dialog tinjau BBM setelah Simpan); sinkronkan lagi supaya navigasi bawah tidak tertinggal tersembunyi.
+_syncNavVisibilityForModals();
 const cur=store.queue.shift();
 if(cur)cur.resolve(val);
 if(store._renderTimer!=null){ clearTimeout(store._renderTimer); store._renderTimer=null; }
@@ -270,6 +272,7 @@ if(el){
   el.classList.remove('open');
   el.classList.remove('closing');
   _focusTrapDeactivate(el);
+  _syncNavVisibilityForModals();
 }
 const pending=store.queue.splice(0);
 pending.forEach(item=>{ try{item.resolve(value);}catch(e){void e;} });
@@ -496,6 +499,7 @@ renderPageContent(active.id.replace('page-',''));
 }
 function _syncNavVisibilityForModals(){
 const anyOpen=document.querySelector('.overlay.open,.qs-modal-overlay.open,.calc-overlay.open');
+if(document.body&&document.body.classList&&typeof document.body.classList.toggle!=='function')return;
 if(document.body&&document.body.classList)document.body.classList.toggle('has-open-modal',!!anyOpen);
 }
 // FOCUS TRAP (audit UI/UX aksesibilitas keyboard, Agustus 2026): sebelum ini,
@@ -744,6 +748,7 @@ if(_topZ>0&&_topZ<299&&el.style)el.style.zIndex=String(_topZ+1);
 el.style.zIndex='';
 }
 el.classList.remove('closing');
+if(el.dataset)el.dataset.kwHist='1'; // S3599: punya penanda riwayat (dipulihkan bila Back dipakai menutup dialog)
 _modalHistoryPush(id);
 el.classList.add('open');
 void el.offsetWidth;
@@ -963,9 +968,33 @@ function closeQS(id){const el=document.getElementById(id);if(!el||!el.classList)
 // z-index paling tinggi kalau lebih dari 1 yg terbuka bertumpuk, spt renovItemModal di atas
 // renovDetailModal). Escape TIDAK dipakai kalau fokus lagi di input/textarea yg sedang autocomplete
 // suggest-box terbuka (biar tidak nutup modal saat user cuma mau tutup dropdown saran).
+// S3599: urutan sama dengan penanganan Escape di bawah.
+const _CUSTOM_DIALOG_CANCEL={
+  pinPromptModalOverlay:function(){_pinPromptAnswer(null);},
+  promptModalOverlay:function(){_promptModalAnswer(null);},
+  choiceModalOverlay:function(){_choiceModalAnswer(null);},
+  confirmModalOverlay:function(){_confirmModalAnswer(false);},
+  infoModalOverlay:function(){_infoModalAnswer();}
+};
+function _cancelTopCustomDialog(){
+  const id=Object.keys(_CUSTOM_DIALOG_CANCEL).find(function(k){const el=document.getElementById(k);return !!(el&&el.classList&&el.classList.contains('open'));});
+  if(!id)return false;
+  _CUSTOM_DIALOG_CANCEL[id]();
+  return true;
+}
 if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('popstate',function(){
   const stack=_modalHistoryStack();
-  const open=Array.from(document.querySelectorAll('.overlay.open'));
+  // S3599: Back pada dialog custom = menjawab "Batal" (antrean & promise ikut selesai). Dulu dialog hanya disembunyikan
+  // lewat closeModal(), sehingga antreannya macet: dialog berikutnya tak pernah muncul & Simpan terasa mati.
+  if(!_modalHistoryPopInProgress && _cancelTopCustomDialog()){
+    // Back itu memakan penanda riwayat modal di bawah dialog; pasang lagi supaya Back berikutnya menutup modal tsb.
+    document.querySelectorAll('.overlay.open').forEach(function(o){
+      if(o.dataset&&o.dataset.kwHist&&!o.classList.contains('closing')&&!_modalHistoryStack().includes(o.id))_modalHistoryPush(o.id);
+    });
+    return;
+  }
+  // Dialog custom tak pernah ditutup lewat jalur "modal basi" di bawah (mis. popstate susulan closeModal()).
+  const open=Array.from(document.querySelectorAll('.overlay.open')).filter(function(o){return !_CUSTOM_DIALOG_CANCEL[o.id];});
   if(!_modalHistoryPopInProgress && !stack.length && open.length){
     open.sort((a,b)=>(parseInt(getComputedStyle(b).zIndex)||0)-(parseInt(getComputedStyle(a).zIndex)||0));
     closeModal(open[0].id,{skipHistory:true});

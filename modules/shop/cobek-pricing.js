@@ -87,7 +87,7 @@ Kalau tidak ketemu/tidak yakin, isi min & max dengan null dan jelaskan di source
 try{
 const r=await callAIProviderRaw(sysPrompt,[{role:'user',content:'Cari kisaran harga jual pasar sesuai format JSON yang diminta.'}],{maxTokens:1024,webSearch:true});
 if(!r.ok){
-const label=provider==='gemini'?'Gemini':'Claude';
+const label=typeof aiProviderLabel==='function'?aiProviderLabel(provider):String(provider);
 toast('❌ Gagal hubungi '+label+': '+(r.errMsg||'error tidak diketahui'));
 if(info)info.textContent='';
 return;
@@ -101,7 +101,7 @@ return;
 }
 const min=Math.round(Number(item.min)),max=isFinite(Number(item.max))&&Number(item.max)>0?Math.round(Number(item.max)):min;
 this._marketMin=min;this._marketMax=max;
-if(info)info.textContent=`📊 Harga pasar sejenis (via AI): ${fmt(min)}–${fmt(max)} · 📌 ${item.source||'sumber tidak disebutkan'}. Cek ulang ke toko/marketplace ya, ini estimasi AI.`;
+if(info)info.textContent=`📊 Harga pasar sejenis (via AI): ${fmt(min)}–${fmt(max)} · 📌 ${item.source||'sumber tidak disebutkan'}. Cek ulang ke toko/marketplace ya, ini estimasi AI.`+((typeof AIWebSearch!=='undefined'&&AIWebSearch.viaLine(r,provider))?' '+AIWebSearch.viaLine(r,provider):'');
 }catch(e){
 if(info)info.textContent='⚠️ Gagal cek: '+(e.message||String(e));
 }

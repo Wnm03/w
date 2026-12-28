@@ -1,3 +1,47 @@
+## S3604 — Beranda digambar bertahap saat pertama dibuka (kumulatif di S3602, build 3614)
+- Render pertama: hero sinkron; ticker, "Perlu Perhatian" dan bagian tab aktif digambar sesudah frame pertama (`DashboardHub._runHomeSteps`). Di tab Ringkasan, perhatian + tile satu langkah agar berbagi cache `kwRenderScope`.
+- Render berikutnya dan lingkungan tanpa `requestAnimationFrame` tetap sinkron. Antrean batal bila pindah halaman/tab atau render ulang; `DashboardInsightDedup` dijadwalkan lagi sesudah langkah terakhir.
+- Hitungan, data, dan SOT tidak berubah. Teks Beranda identik, tanpa error konsol.
+- Ukur (Chromium 390 px, CPU 4×, backup 28 Des, median 9 putaran): app tampil 2419 → 1962 ms; tugas panjang terakhir selesai 3143 → 3250 ms (dalam goyangan).
+- Catatan build: bundle dibuat dengan esbuild 0.28.2 (sandbox tanpa jaringan), bukan 0.24.0 yang dipin. Build ulang sebelum deploy.
+- Tes: `tests/s3604-beranda-bertahap.test.js` (6).
+
+## S3602 — Halaman Uang sedikit lebih cepat (kumulatif di S3601, build 3613)
+- `Budget.getCatInfoById` di-cache selama satu render (`kwScopeMemo`); `save()` membuang cache.
+- Ukur (Chromium 390 px, CPU 4×, backup 28 Des, median, dua putaran): Uang ±0,29 → ±0,27 dtk. Halaman lain tidak berubah.
+- Tes: `tests/s3602-anggaran-cache-kategori.test.js` (2).
+
+## S3601 — Rapikan 10 tes gagal (kumulatif di S3600, build tetap 3612)
+- Hanya tes dan dokumen; kode aplikasi tidak berubah.
+- Tema yang sudah dihapus: 2 berkas tes dihapus (lihat `DELETE-FILES.txt`) dan 1 tes dibuang dari `mockup-graphite-v3-ui-audit`.
+- `.github` tidak ikut ZIP: tes S2428 dilewati dan entri `.github/` di S2529 tak diperiksa bila folder itu tidak ada; bila ada, tetap diperiksa.
+
+## S3600 — Mobil > BBM tampil lebih cepat saat pertama dibuka (kumulatif di S3599, build 3612)
+- Fuel Intelligence dan Tren BBM kini digambar sesudah frame pertama (`BBM.renderTrendSoon`, `car-notes.js`); hanya saat pertama dibuka, render ulang tetap sinkron. Hitungan dan data tidak berubah.
+- Ukur (Chromium 390 px, CPU 4×, backup 28 Des, median): tampil ±0,32 → ±0,17 dtk; lengkap ±0,37 → ±0,41 dtk. Belum diuji di HP asli.
+- Dicoba tapi tidak dipasang: menunda kartu "Perlu Perhatian" Beranda (waktu buka tidak membaik).
+- Tes: `tests/s3600-mobil-bbm-gambar-bertahap.test.js` (4).
+
+## S3599 — Back HP pada dialog konfirmasi + sinkron navigasi editor servis (kumulatif di S3598, build 3611)
+- Bug: tombol Back saat dialog custom terbuka hanya menyembunyikan dialog; antreannya macet sehingga dialog berikutnya tak muncul dan Simpan BBM terasa mati. Kini Back = "Batal" (`_cancelTopCustomDialog`), penanda riwayat form di bawahnya dipasang lagi, dan popstate susulan tak lagi menutup dialog.
+- Laten: penutup editor servis dinamis (`.remove()`) dan lightbox foto kini memanggil `_syncNavVisibilityForModals()`. Pemicu lewat tampilan belum ditemukan.
+- Tes: `tests/s3599-back-dialog-dan-editor-nav.test.js` (3). Diuji di Chromium 390 px dengan backup 28 Des; belum di HP Android.
+- Sisa gagal tes (sudah ada sebelum S3599): S2529, S2428 x3 (.github tak ada), tes tema Graphite/S3398 yang temanya sudah dihapus.
+
+## S3598 — Navigasi bawah hilang setelah simpan lewat FAB (build 3610)
+- Gejala: FAB → Isi BBM → Simpan → tutup dialog "Tinjau segmen ganjil?" / "Isi jenis BBM yang kosong?" → navigasi bawah (beserta FAB) tetap tersembunyi walau tak ada modal terbuka.
+- Akar masalah: `_resolveDialog`/`_cancelDialogQueue` menutup dialog tanpa `_syncNavVisibilityForModals()`, sehingga `body.has-open-modal` tertinggal bila form di bawahnya sudah ditutup lebih dulu.
+- Fix: sinkronkan di kedua jalur (`modules/shared/modal-navigasi.js`). Tes: `tests/s3598-nav-setelah-dialog.test.js` (2).
+
+## S3597 — Odometer mati + hapus tema Hitam/Graphite/Ringan (kumulatif di patch v3594, build 3609)
+- Mode "🔧 Speedometer/odometer mati" per motor (form kendaraan, `v.odometerMati`, opsional `v.kmPerBulan`): `computeServiceUrgency` mematikan sumbu KM dan mengonversi interval KM ke BULAN lewat KM/bulan (manual atau dari riwayat servis, min. 60 hari). Komponen yang sudah punya bulan/hari tak diubah; tanpa estimasi tepercaya tetap "Belum diketahui". Mode normal tidak berubah.
+- Tema oled/graphite/ringan dihapus dari registri, pilihan UI, dan CSS (aturan eksklusif); nilai lama otomatis → Dark. Tes tema disesuaikan, 3 tes tema lama dihapus.
+- Audit butir 3 (Chromium 390 & 320 px, data backup 19 Des): Shop/Pajak/Uang/Mobil/Aset/Beranda tanpa scroll horizontal, tanpa target sentuh <32 px, tanpa font <11 px; 102 modal terbuka tanpa error/overflow. Dua perbaikan: #budgetLimit 13px→16px (anti-zoom iOS); judul kartu Zakat tanpa tombol (Zakat Maal, Fitrah, Riwayat) tak lagi menjatuhkan panah ▾ ke baris kedua di 320 px.
+- Tambahan: form kendaraan menampilkan 'Perkiraan saat ini: ±N km/bulan'; ubin kasir produk berharga 0 menampilkan 'Harga belum diisi' (backup 19 Des: 14 produk berharga 0).
+- Keputusan zakat: tombol "Catat Sudah Bayar" meredup (aria-disabled, tetap bisa diketuk -> toast alasan; pencatatan Rp 0 tetap ditolak) saat kewajiban Rp 0; konfirmasi menyebut akun yang didebet ("mengurangi saldo akun X"; akun pertama, tak diubah).
+- S3571 dilengkapi (v3595 tidak ada): label galat 5 fitur AI (zakat RefAI, EduFund, Renovasi, PriceReko, FuelPriceRef) memakai aiProviderLabel; RefAI/FuelPriceRef/EduFund/PriceReko menampilkan baris "Dicek oleh …"/cadangan/peringatan tanpa jejak pencarian (AIWebSearch.viaLine); daftar provider cadangan di Pengaturan menampilkan webNote Groq/OpenRouter. Semua tahan bila modul AIWebSearch tak dimuat.
+- Tes: s3597-odometer-mati-pengingat (8), s3596-tema-dihapus (2). Sisa gagal: S2529/S2428 x3 (.github tak ada di ZIP) dan 3 tes label penyedia AI (perbaikan v3595 belum ada di basis).
+
 ## S3570 — Agen AI: aksi `refresh_referensi` (usul buka Cek Update via AI) + perbaikan lastCheckedAt BBM (kumulatif di S3569, build 3570)
 - BARU aksi chat `refresh_referensi {jenis: "emas_zakat" | "bbm"}` (kartu konfirmasi yang sama dengan 14 aksi lain; tersedia lewat blok [[ACTION]] dan `propose_action`). Handler TIDAK menulis data: hanya memanggil `RefAI.check()` / `FuelPriceRef.check(null,null)` yang sudah ada (web search memakai API key pengguna). Hasil tetap draf; angka baru tersimpan hanya setelah pengguna mencentang & menekan Terapkan. Galat jelas bila jenis tak valid, tanpa API key, atau modul belum dimuat.
 - Didaftarkan di `chat-action-handlers.js` (label, handler, form Edit), `chat-action.js` (ringkasan kartu), `ai-write-proposals.js` (REQUIRED + validasi jenis), `ai-chat.js` (daftar tipe + petunjuk: pakai bila alat baca menandai `catatanDataBasi`).

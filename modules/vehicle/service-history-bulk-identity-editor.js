@@ -92,7 +92,7 @@ comp.innerHTML=Servis._renderBulkHistoryComponentOptions(cat.value||'',previous)
 if(previous&&!Array.from(comp.options).some(o=>o.value===previous))comp.value='';
 Servis.refreshBulkHistoryIdentityPreview();
 },
-closeBulkHistoryIdentityEditor(){const box=document.getElementById('serviceHistoryBulkIdentityEditor');if(box)box.remove();},
+closeBulkHistoryIdentityEditor(){const box=document.getElementById('serviceHistoryBulkIdentityEditor');if(box)box.remove();if(typeof _syncNavVisibilityForModals==='function')_syncNavVisibilityForModals();},
 async commitBulkHistoryIdentityEdit(){
 const box=document.getElementById('serviceHistoryBulkIdentityEditor');
 if(!box)return;
@@ -204,7 +204,7 @@ openHistoryJobTypeEditor(){
   if(typeof toast==='function')toast('⚠️ Editor jenis pekerjaan tidak dapat dibuka. Pilihan riwayat tetap aman.',5000);
  }
 },
-closeHistoryJobTypeEditor(){let box=document.getElementById('serviceHistoryJobTypeEditor');if(box)box.remove();},
+closeHistoryJobTypeEditor(){let box=document.getElementById('serviceHistoryJobTypeEditor');if(box)box.remove();if(typeof _syncNavVisibilityForModals==='function')_syncNavVisibilityForModals();},
 async commitHistoryJobTypeEditor(){
  const ids=JobTypeEditorS1974._selectedHistoryJobTypeIds();const jobId=document.getElementById('serviceHistoryJobType')?.value||'';
  if(!ids.length)return;

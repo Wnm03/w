@@ -529,6 +529,27 @@ c.insertAdjacentElement('afterend',h);
 }
 });
 },
+// S3600: pembukaan pertama Mobil > BBM menggambar Fuel Intelligence & Tren BBM SESUDAH frame pertama tampil.
+// Hanya saat kartu tren masih kosong; render ulang berikutnya tetap sinkron seperti sebelumnya.
+_isFirstPaint(){
+const box=document.getElementById('bbmTrendCard');
+return !!box&&!box.firstElementChild&&typeof requestAnimationFrame==='function';
+},
+renderTrendSoon(logs){
+if(!BBM._isFirstPaint()){BBM._trendPending=null;BBM.renderTrend(logs);return;}
+const scheduled=!!BBM._trendPending;
+BBM._trendPending=logs;
+if(scheduled)return;
+// Dua rAF: callback kedua baru jalan setelah frame pertama benar-benar digambar.
+requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>{
+const pending=BBM._trendPending;
+BBM._trendPending=null;
+if(!pending)return;
+const draw=()=>{if(typeof FuelCard!=='undefined')FuelCard.render();BBM.renderTrend(pending);};
+// kwRenderScope = cache hitungan yang sama dengan render biasa; tanpa ini FuelCard menghitung ulang berkali-kali.
+if(typeof kwRenderScope==='function')kwRenderScope(draw);else draw();
+},0)));
+},
 renderList(){
 const {from,to}=getCnRange();
 const filterSig=curVehicleId+'|'+(+from)+'|'+(+to);
@@ -543,7 +564,7 @@ document.getElementById('bbmAvgKmL').textContent=avgKmL?avgKmL.toFixed(1):'-';
 document.getElementById('bbmTotalL').textContent=totalL.toFixed(1)+' L';
 document.getElementById('bbmTotalCost').textContent=fmt(totalCost);
 if(typeof renderBbmDataTools==='function')renderBbmDataTools();// S2922: badge jumlah di tombol perawatan data BBM
-BBM.renderTrend(logs);
+BBM.renderTrendSoon(logs);
 const _jenisFilter=document.getElementById('bbmHistoryJenis')?.value||'all';const _searchFilter=(document.getElementById('bbmHistorySearch')?.value||'').trim().toLowerCase();const _listLogs=logs.filter(b=>(_jenisFilter==='all'||(_jenisFilter==='unknown'?(!b.jenis||b.jenis==='unknown'):String(b.jenis||'').toLowerCase()===_jenisFilter))&&(!_searchFilter||[b.date,b.spbu,b.note,b.jenis,b.km,b.liter].filter(Boolean).join(' ').toLowerCase().includes(_searchFilter)));
 const sorted=[..._listLogs].sort((a,b)=>b.km-a.km);
 const el=document.getElementById('bbmList');

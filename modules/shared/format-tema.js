@@ -218,8 +218,9 @@ function toastUndo(msg,undoFn,dur=5000){
   while(_toastQueue.length>_TOAST_QUEUE_MAX)_toastQueue.shift();
   if(!_toastShowing&&!_toastGapTimer)_toastShowNext();
 }
-const THEME_ALIASES={ocean:'dark',stone:'light',slate:'graphite',mono:'light',sand:'light',ink:'graphite',sage:'light',fresh:'light',minimal:'modern',pro:'graphite'};
-const CANONICAL_THEMES=new Set(['dark','light','auto','modern','graphite','tile','oled','ringan']);
+// S3595+: tema Hitam (oled), Graphite, dan Ringan dihapus; pengguna lama otomatis dipindah ke Dark (tersimpan saat applyEffectiveTheme berikutnya).
+const THEME_ALIASES={ocean:'dark',stone:'light',slate:'dark',mono:'light',sand:'light',ink:'dark',sage:'light',fresh:'light',minimal:'modern',pro:'dark',oled:'dark',graphite:'dark',ringan:'dark'};
+const CANONICAL_THEMES=new Set(['dark','light','auto','modern','tile']);
 function canonicalizeTheme(t){
   t=String(t||'dark');
   if(Object.prototype.hasOwnProperty.call(THEME_ALIASES,t)) return THEME_ALIASES[t];

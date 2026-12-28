@@ -34,6 +34,13 @@ return info?(info.subName||info.catName):catId;
 },
 getCatInfoById(catId){
 if(catId==='__total__') return {catName:'__total__'};
+// S3602 PERF: dipanggil per anggaran x per transaksi; FinanceCategorySOT menyalin taksonomi tiap panggilan.
+// Cache hanya berlaku selama satu render (kwRenderScope) dan dibuang oleh save(), jadi tidak bisa basi antar render.
+if(typeof kwScopeMemo!=='function') return this._lookupCatInfo(catId);
+const hit=kwScopeMemo('catinfo:'+typeof catId+':'+catId,()=>this._lookupCatInfo(catId));
+return hit?Object.assign({},hit):hit;
+},
+_lookupCatInfo(catId){
 // S2485: Budget is a consumer of FinanceCategorySOT, not a second taxonomy resolver.
 // Budgets are expense-only, therefore resolve IDs only in the canonical expense taxonomy.
 if(typeof FinanceCategorySOT!=='undefined'&&FinanceCategorySOT){
