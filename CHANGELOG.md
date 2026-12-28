@@ -1,3 +1,37 @@
+## S3610 — Torsi: arah putar gagang diperjelas (kumulatif di S3609)
+- Instruksi menyebut putar ke kanan (maju) / kiri (mundur) + pengingat pengunci.
+
+## S3609 — Torsi: tata letak lebih mudah dipakai (kumulatif di S3608)
+- Pencarian dan daftar part di atas; hasil tampil di panel bawah tanpa loncat scroll.
+- Data torsi, kunci, ekstensi digabung di "⚙️ Pengaturan"; isian ekstensi dikosongkan tiap modal dibuka.
+- Instruksi setelan jadi 2 langkah; gambar skala bisa dibuka. Ikon cari yang nyasar dibetulkan.
+- Tes: `tests/s3609-torsi-tata-letak.test.js`.
+
+## S3608 — Torsi: skala MOLLAR disamakan dengan unit asli (kumulatif di S3607)
+- Angka batang yang ditampilkan = yang tercetak (13,6 · 27,2 · 40,7 · 54,3 · 67,8 · 81,4 · 95 · 108,5). Hitungan tetap memakai nilai presisi.
+- Gambar skala diganti: dua kolom seperti batang asli + skala gagang 0–9 dalam satu gambar.
+- Tes: `tests/s3608-torsi-skala-mollar.test.js`.
+
+## S3607 — Torsi: profil kunci torsi + koreksi ekstensi (kumulatif di S3606)
+- Fix: panduan setelan kunci kini memakai angka terkoreksi ekstensi (sebelumnya torsi target, berisiko kelebihan kencang).
+- Kunci torsi bisa ditambah/dipilih/dihapus (`torsiWrenches`, `torsiWrenchId`); MOLLAR tetap bawaan. Panduan skala visual hanya untuk MOLLAR.
+- Peringatan bila setelan di bawah 20% kapasitas, plus saran kunci lain yang cocok.
+- Tes: `tests/s3607-torsi-kunci.test.js`.
+
+## S3606 — Torsi: keamanan data & pilihan data model (kumulatif di S3605)
+- Mobil/listrik tanpa data tidak lagi diberi tabel baut standar Honda; hanya Input Manual.
+- Pilihan "Data Torsi" per kendaraan (`vehicles[].torsiModelId`); `modelId` tidak diubah.
+- Label sumber: dari buku pedoman / adaptasi model lain / standar umum / belum ada data.
+- Tidak ada angka torsi yang ditambah atau diubah.
+- Tes: `tests/s3606-torsi-data-model.test.js`.
+
+## S3605 — Torsi: mode "Checklist Servis" dilepas (kumulatif di S3604, build 3616)
+- Dihapus: toggle Mode Normal/Checklist, bar progres + estimasi biaya, kotak centang per baut, isian estimasi biaya consumable. Pencatatan pekerjaan tetap lewat checklist di form Servis.
+- Tetap: tabel torsi, pencarian, chip kategori, kalkulator kunci + ekstensi, tag stok/interval, "Catat Servis".
+- Perbaikan: ganti "Pilih Kendaraan" di Torsi kini ikut mengganti tabel torsi (sebelumnya tetap tabel kendaraan aktif).
+- Data `D.torsiChecklist`, `TorsiVehicleAPI`, backup/restore tidak diubah.
+- Tes: `torsi-toggle-check-vehicle-api-s2` dihapus; s4, s345, s1605 disesuaikan.
+
 ## S3604 — Beranda digambar bertahap saat pertama dibuka (kumulatif di S3602, build 3614)
 - Render pertama: hero sinkron; ticker, "Perlu Perhatian" dan bagian tab aktif digambar sesudah frame pertama (`DashboardHub._runHomeSteps`). Di tab Ringkasan, perhatian + tile satu langkah agar berbagi cache `kwRenderScope`.
 - Render berikutnya dan lingkungan tanpa `requestAnimationFrame` tetap sinkron. Antrean batal bila pindah halaman/tab atau render ulang; `DashboardInsightDedup` dijadwalkan lagi sesudah langkah terakhir.

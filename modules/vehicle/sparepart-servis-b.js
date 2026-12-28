@@ -528,9 +528,11 @@ return VEHICLE_SPEC_DB.find(s=>s.matchNames.some(m=>n.includes(m)))||null;
 }
 /* moved to modules-render.js: renderVehicleSpecCard */
 const MY_WRENCH_SCALE=(()=>{
+// label = angka yang benar-benar tercetak di batang MLR-B11950 (dicek dari foto unit).
+const printed=[13.6,27.2,40.7,54.3,67.8,81.4,95,108.5];
 const marks=[];
 for(let l=MY_WRENCH.minLbft;l<=MY_WRENCH.maxLbft;l+=10){
-marks.push({lbft:l, nm:Math.round(l*TORSI_NM_PER_LBFT*100)/100});
+marks.push({lbft:l, nm:Math.round(l*TORSI_NM_PER_LBFT*100)/100, label:printed[marks.length]});
 }
 return marks;
 })();

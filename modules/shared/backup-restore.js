@@ -360,7 +360,7 @@ out.gajiMingguanHistory=D.gajiMingguanHistory||[];
 out.tukangBorHargaMemory=D.tukangBorHargaMemory||{};
 out.tukangWorkers=D.tukangWorkers||[];
 out.tukangAbsensi=D.tukangAbsensi||[];
-out.torsiChecklist=D.torsiChecklist||{};
+out.torsiChecklist=D.torsiChecklist||{};out.torsiWrenches=D.torsiWrenches||[];out.torsiWrenchId=D.torsiWrenchId||'';
 out.debtStrategy=D.debtStrategy||{method:'avalanche',extra:0};
 out.favoritKeys=(typeof getFavoritKeys==='function'?getFavoritKeys():[])||[];
 out.dashCardPrefs=D.dashCardPrefs||{};

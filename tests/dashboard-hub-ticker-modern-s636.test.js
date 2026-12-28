@@ -104,12 +104,12 @@ test('CSS — .dashhub-ticker default display:none & tampil khusus [data-theme="
   assert.match(css, /\[data-theme="modern"\]\s*\.dashhub-ticker\s*\{\s*display:\s*flex;?\s*\}/);
 });
 
-test('index.html — container #dashHubTickerModern ada, sebelum #dashHubQuickActions (posisi tepat setelah Hero Card)', () => {
+test('index.html — container #dashHubTickerModern ada, setelah Hero Card dan Quick Actions', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const idxTicker = html.indexOf('id="dashHubTickerModern"');
   const idxQa = html.indexOf('id="dashHubQuickActions"');
   const idxHero = html.indexOf('id="dashHubHeroCard"');
   assert.ok(idxTicker !== -1, 'container ticker harus ada di index.html');
   assert.ok(idxHero < idxTicker, 'ticker harus setelah Hero Card');
-  assert.ok(idxTicker < idxQa, 'ticker harus sebelum Quick Actions');
+  assert.ok(idxQa < idxTicker, 'S3615: Quick Actions di atas ticker');
 });

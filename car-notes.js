@@ -652,55 +652,98 @@ const TORSI_STANDARD_CAT={cat:'Standar (Umum)', icon:'🔩', items:[
 const MY_WRENCH={brand:'MOLLAR',sku:'MLR-B11950',minNm:13.56,maxNm:108.48,minLbft:10,maxLbft:80,panjang:280};
 const Torsi={
 mode:'catalog', selected:null, activeCat:'Semua', extOpen:false,
-pageMode:'normal', checked:{}, biaya:{}, cats:[TORSI_STANDARD_CAT], db:null,
+cats:[TORSI_STANDARD_CAT], db:null,
 // _selectedVehicleId — state in-memory murni (bukan field D baru), pola sama
 // ShopKatalogDinamisPresenter._selectedVehicleId (lihat DESIGN dok. A.4.1).
-// Default diisi curVehicleId tiap open(); dipakai toggleCheck()/updateBiaya()
-// supaya baca/tulis lewat TorsiVehicleAPI, independen dari curVehicleId global.
+// Default diisi curVehicleId tiap open(); menentukan tabel torsi yang ditampilkan,
+// independen dari curVehicleId global.
 _selectedVehicleId:null,
-itemKey(cat,name){return cat+'|'+name;},
+// Data torsi per kendaraan. Pilihan user disimpan di v.torsiModelId ('' = otomatis,
+// 'none' = tidak pakai data model). Sengaja terpisah dari v.modelId supaya servis,
+// reminder & part tidak ikut berubah. Tabel standar Honda hanya utk motor: mobil/
+// listrik tanpa data TIDAK boleh diberi angka baut motor.
+_vehicle(){return D.vehicles.find(v=>v.id===(this._selectedVehicleId||curVehicleId))||null;},
+_isMotor(v){return !v||(v.jenis||v.vehicleType||'motor')==='motor';},
+_records(){
+if(typeof DatabaseAPI==='undefined'||!DatabaseAPI.vehicle||typeof DatabaseAPI.vehicle.getAll!=='function')return [];
+return DatabaseAPI.vehicle.getAll().filter(r=>r&&r.torsi);
+},
 computeCats(){
-const veh=D.vehicles.find(v=>v.id===curVehicleId);
-this.db=veh?findTorsiDb(veh.name,veh.modelId):null;
-this.cats=[TORSI_STANDARD_CAT,...(this.db?this.db.cats:[])];
+const veh=this._vehicle();
+const choice=(veh&&veh.torsiModelId)||'';
+const rec=choice&&choice!=='none'?this._records().find(r=>r.id===choice):null;
+if(!veh||choice==='none')this.db=null;
+else if(rec)this.db=rec.torsi;
+else this.db=this._isMotor(veh)?findTorsiDb(veh.name,veh.modelId):null;
+this.cats=[...(this._isMotor(veh)?[TORSI_STANDARD_CAT]:[]),...(this.db?this.db.cats:[])];
+},
+// sourceStatus() — 'manual' bila nama kendaraan cocok dgn model pemilik data,
+// 'adaptasi' bila datanya dari model lain, 'standar' / 'kosong' bila tanpa data model.
+sourceStatus(){
+const veh=this._vehicle();
+if(!this.db)return this.cats.length?'standar':'kosong';
+const own=this._records().find(r=>r.torsi===this.db);
+const names=own&&((own.spec&&own.spec.matchNames)||own.torsi.matchNames)||this.db.matchNames||[];
+const n=String((veh&&veh.name)||'').toLowerCase();
+return names.some(m=>n.includes(m))?'manual':'adaptasi';
 },
 renderSourceNote(){
 const el=document.getElementById('trsSourceNote');
 if(!el)return;
-el.textContent='📘 Sumber: '+(this.db?this.db.sourceNote:'Torsi standar umum (baut/mur/sekrup standar Honda). Belum ada data referensi spesifik untuk model kendaraan ini.');
+const st=this.sourceStatus();
+const label={manual:'✅ Dari buku pedoman model ini',adaptasi:'⚠️ Adaptasi dari model lain — cocokkan dengan buku pedoman kendaraanmu sebelum dipakai',standar:'ℹ️ Standar umum Honda — bukan data khusus model ini',kosong:'⛔ Belum ada data torsi untuk kendaraan ini'}[st];
+const src=this.db?this.db.sourceNote:(st==='standar'?'Torsi standar baut/mur/sekrup Honda.':'Pakai ✍️ Input Manual dengan angka dari buku pedoman.');
+el.textContent=label+'. 📘 '+src;
+const badge=document.getElementById('trsSourceBadge');
+if(badge)badge.textContent=label;
+},
+renderModelSelect(){
+const sel=document.getElementById('trsModelSelect');
+if(!sel)return;
+const veh=this._vehicle(),choice=(veh&&veh.torsiModelId)||'';
+const opts=[['','Otomatis (dari nama kendaraan)'],['none','Tanpa data model'],...(this._isMotor(veh)?this._records().map(r=>[r.id,r.displayName||r.id]):[])];
+sel.innerHTML=opts.map(o=>`<option value="${escapeHtml(o[0])}"${o[0]===choice?' selected':''}>${escapeHtml(o[1])}</option>`).join('');
+},
+onModelChange(el){
+const veh=this._vehicle();
+if(!veh||!el)return;
+if(el.value)veh.torsiModelId=el.value;else delete veh.torsiModelId;
+save();
+this.refreshTable();
+},
+refreshTable(){
+this.selected=null;this.activeCat='Semua';
+this.computeCats();
+this.renderSourceNote();
+this.chips();
+this.renderList();
+if(this.mode==='manual')this.onManualInput();else this.updateGauge();
+this.syncResult();
+this.syncResult();
 },
 fmt(v){if(v===null||v===undefined||isNaN(v))return '–';return (Math.round(v*100)/100).toString();},
 findStock(name){
 const n=name.toLowerCase();
 return D.partsStock.find(p=>p.name.toLowerCase()===n||p.name.toLowerCase().includes(n)||n.includes(p.name.toLowerCase()))||null;
 },
-loadPersisted(){
-if(!D.torsiChecklist)D.torsiChecklist={};
-const rec=D.torsiChecklist[curVehicleId];
-this.checked=rec&&rec.checked?{...rec.checked}:{};
-this.biaya=rec&&rec.biaya?{...rec.biaya}:{};
-this.pageMode=(rec&&rec.pageMode)||'normal';
-},
-persist(){
-if(!D.torsiChecklist)D.torsiChecklist={};
-D.torsiChecklist[curVehicleId]={checked:this.checked,biaya:this.biaya,pageMode:this.pageMode};
-save();
-},
 open(){
 this.mode='catalog';this.selected=null;this.activeCat='Semua';this.extOpen=false;
 // Default per A.4.1: mulai dari kendaraan aktif global tiap modal dibuka.
 this._selectedVehicleId=curVehicleId;
-this.loadPersisted();
 this.computeCats();
 const veh=D.vehicles.find(v=>v.id===curVehicleId);
 const km=getVehicleKm(curVehicleId)||0;
 document.getElementById('trsVehChip').textContent=(veh?veh.emoji+' '+veh.name:'')+' · '+km.toLocaleString('id-ID')+' km';
 this.renderVehicleSelect();
+this.computeCats();
+this.renderModelSelect();
+this.renderWrenchSelect();
 this.renderSourceNote();
 document.getElementById('trsSearchInput').value='';
 document.getElementById('trsManualTorsiInput').value='';
+// ekstensi ada di dalam Pengaturan (terlipat) — dikosongkan tiap buka supaya tidak terpakai diam-diam
+['trsExtL','trsExtA'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
 this.setCalcMode('catalog');
-this.setPageMode(this.pageMode||'normal');
 this.chips();
 this.renderList();
 openModal('torsiModal');
@@ -720,33 +763,18 @@ this._selectedVehicleId=dk.list[0].id;
 }
 sel.innerHTML=dk.list.map(v=>`<option value="${escapeHtml(v.id)}"${v.id===this._selectedVehicleId?' selected':''}>${v.emoji} ${escapeHtml(v.name)}</option>`).join('');
 },
-// onVehicleChange(el) — dipanggil dari onchange <select id="trsVehicleSelect">
-// (lihat DESIGN dok. A.4.1). Ganti this._selectedVehicleId (in-memory saja,
-// TIDAK menyentuh curVehicleId global maupun D — pola sama persis
-// ShopKatalogDinamisPresenter.onVehicleChange()), lalu baca checklist
-// kendaraan terpilih APA ADANYA lewat TorsiVehicleAPI.checklistUntuk()
-// (read-only, 0 side-effect) & render ulang daftar part + trsVehChip.
-// CATATAN: sengaja TIDAK memanggil this.setPageMode()/this.persist() di sini
-// — keduanya menulis ke D.torsiChecklist[curVehicleId] (lihat persist()),
-// bukan ke vehicleId yang baru dipilih; toggle UI mode diperbarui manual
-// di bawah supaya tidak salah menulis ke kendaraan aktif global.
+// onVehicleChange(el) — onchange <select id="trsVehicleSelect">. Ganti kendaraan
+// terpilih (in-memory saja, curVehicleId global & D tidak disentuh) lalu muat
+// ulang tabel torsi, catatan sumber, dan chip kategori sesuai model kendaraan itu.
 onVehicleChange(el){
 const vehicleId=el&&el.value;
-if(!vehicleId)return;
+const veh=vehicleId&&D.vehicles.find(v=>v.id===vehicleId);
+if(!veh){toast('Kendaraan tidak ditemukan');return;}
 this._selectedVehicleId=vehicleId;
-const res=TorsiVehicleAPI.checklistUntuk(vehicleId);
-if(!res.ok){toast(res.reason||'Kendaraan tidak ditemukan');return;}
-this.checked={...res.checked};
-this.biaya={...res.biaya};
-this.pageMode=res.pageMode;
-document.getElementById('trsTopModeNormal').classList.toggle('active',this.pageMode==='normal');
-document.getElementById('trsTopModeChecklist').classList.toggle('active',this.pageMode==='checklist');
-document.getElementById('trsSummaryBar').classList.toggle('show',this.pageMode==='checklist');
 const km=getVehicleKm(vehicleId)||0;
-const veh=D.vehicles.find(v=>v.id===vehicleId);
-document.getElementById('trsVehChip').textContent=(veh?veh.emoji+' '+veh.name:res.kendaraan.name)+' · '+km.toLocaleString('id-ID')+' km';
-this.renderList();
-this.updateSummary();
+document.getElementById('trsVehChip').textContent=veh.emoji+' '+veh.name+' · '+km.toLocaleString('id-ID')+' km';
+this.renderModelSelect();
+this.refreshTable();
 },
 chips(){
 const cats=['Semua',...this.cats.map(d=>d.cat)];
@@ -759,6 +787,19 @@ document.getElementById('trsModeCatalog').classList.toggle('active',m==='catalog
 document.getElementById('trsModeManual').classList.toggle('active',m==='manual');
 document.getElementById('trsManualInputWrap').style.display=m==='manual'?'block':'none';
 if(m==='manual')this.onManualInput();else this.updateGauge();
+this.syncResult();
+},
+syncResult(){
+const el=document.getElementById('trsResult');
+if(el)el.style.display=(this.selected||this.mode==='manual')?'block':'none';
+},
+closeResult(){this.selected=null;this.setCalcMode('catalog');this.markSelected();},
+markSelected(){
+if(typeof document.querySelectorAll!=='function')return;
+document.querySelectorAll('#trsCatList .trs-part-row').forEach(r=>{
+const n=r.querySelector('.trs-part-name');
+r.style.background=this.selected&&n&&n.textContent===this.selected.name?'var(--accent-soft)':'';
+});
 },
 onManualInput(){
 const v=parseFloat(document.getElementById('trsManualTorsiInput').value);
@@ -783,8 +824,8 @@ this.selected=it;
 this.setCalcMode('catalog');
 document.getElementById('trsGaugePartName').textContent='🔩 '+it.name;
 this.renderGaugeValues(it.nm,it.note);
-toast('✅ Dimuat ke kalkulator: '+it.name);
-document.querySelector('#torsiModal .modal').scrollTop=0;
+this.syncResult();
+this.markSelected();
 },
 renderGaugeValues(nm,note){
 const gv=document.getElementById('trsGaugeVal'),sub=document.getElementById('trsGaugeSub');
@@ -800,23 +841,70 @@ document.getElementById('trsVal-lbft').textContent=this.fmt(nm/TORSI_NM_PER_LBFT
 document.getElementById('trsVal-lbin').textContent=this.fmt(nm/TORSI_NM_PER_LBIN);
 }
 this.calcExt();
-this.renderWrenchNote(nm);
 },
-renderWrenchNote(nm){
+// Profil kunci torsi: MOLLAR bawaan + D.torsiWrenches milik user.
+wrenches(){
+const own=Array.isArray(D.torsiWrenches)?D.torsiWrenches:[];
+return [{id:'',name:MY_WRENCH.brand+' '+MY_WRENCH.sku,minNm:MY_WRENCH.minNm,maxNm:MY_WRENCH.maxNm,builtin:true},...own];
+},
+activeWrench(){const list=this.wrenches();return list.find(w=>w.id===(D.torsiWrenchId||''))||list[0];},
+// 'bawah'/'atas' = di luar jangkauan; 'tepi' = di bawah 20% kapasitas (akurasi umumnya tidak dijamin).
+wrenchFit(w,nm){
+if(nm<w.minNm)return 'bawah';
+if(nm>w.maxNm)return 'atas';
+return nm<w.maxNm*0.2?'tepi':'pas';
+},
+extSetting(target){
+const L=parseFloat((document.getElementById('trsExtL')||{}).value);
+const A=parseFloat((document.getElementById('trsExtA')||{}).value);
+return L>0&&A>0?target*L/(L+A):target;
+},
+renderWrenchNote(target){
 const el=document.getElementById('trsWrenchNote');
 if(!el)return;
-if(nm===null||nm===undefined||isNaN(nm)){el.innerHTML='';return;}
-const lbft=nm/TORSI_NM_PER_LBFT;
-const inRange=nm>=MY_WRENCH.minNm&&nm<=MY_WRENCH.maxNm;
-const rangeColor=inRange?'var(--accent3)':'var(--accent2)';
-const rangeIcon=inRange?'✅':'⚠️';
-const rangeMsg=inRange?'Dalam jangkauan kunci kamu':(nm<MY_WRENCH.minNm?'Di bawah jangkauan minimum — kunci ini tidak akurat/tidak bisa disetel setipis ini':'Melebihi kapasitas maksimum kunci ini — jangan dipaksa, bisa merusak kunci/baut');
+if(target===null||target===undefined||isNaN(target)){el.innerHTML='';return;}
+const w=this.activeWrench();
+const nm=this.extSetting(target);
+const fit=this.wrenchFit(w,nm);
+const msg={pas:'✅ Dalam jangkauan kunci kamu',tepi:'⚠️ Dekat batas bawah (di bawah 20% kapasitas) — akurasi kunci bisa meleset, lebih baik pakai kunci yang lebih kecil',bawah:'⚠️ Di bawah jangkauan minimum — kunci ini tidak bisa disetel serendah ini',atas:'⚠️ Melebihi kapasitas maksimum — jangan dipaksa, bisa merusak kunci/baut'}[fit];
+const better=fit==='pas'?null:this.wrenches().find(x=>x.id!==w.id&&this.wrenchFit(x,nm)==='pas');
 el.innerHTML=`<div class="u-r10 u-fs11 u-lh16" style="background:var(--surface3);border:1px solid var(--border2);padding:10px 12px">
-      <div class="u-fw700 u-ctext u-mb2">🔧 Kunci kamu: ${MY_WRENCH.brand} ${MY_WRENCH.sku} (${MY_WRENCH.minNm}–${MY_WRENCH.maxNm} Nm / ${MY_WRENCH.minLbft}–${MY_WRENCH.maxLbft} lbf·ft, ${MY_WRENCH.panjang} mm)</div>
-      <div style="color:${rangeColor};font-weight:700">${rangeIcon} ${rangeMsg}</div>
-      <div class="u-t2 u-mt2">📏 Skala di batang kunci tercetak langsung dalam <b>N·m</b>, tiap kenaikan angka utama = 13,56 Nm. Target kamu: <b>${this.fmt(nm)} Nm</b> (≈ ${this.fmt(lbft)} lbf·ft).</div>
-      ${inRange?this.scalePositionHtml(nm):''}
+      <div class="u-fw700 u-ctext u-mb2">🔧 ${escapeHtml(w.name)} (${this.fmt(w.minNm)}–${this.fmt(w.maxNm)} N·m)</div>
+      <div style="color:${fit==='pas'?'var(--accent3)':'var(--accent2)'};font-weight:700">${msg}</div>
+      ${better?`<div class="u-t2 u-mt2">💡 Lebih cocok: <b>${escapeHtml(better.name)}</b></div>`:''}
+      <div class="u-t2 u-mt2">📏 Setel kunci ke <b>${this.fmt(nm)} N·m</b> (≈ ${this.fmt(nm/TORSI_NM_PER_LBFT)} lbf·ft)${nm!==target?` — sudah dikoreksi ekstensi, torsi di baut tetap ${this.fmt(target)} N·m`:''}.</div>
+      ${w.builtin&&(fit==='pas'||fit==='tepi')?this.scalePositionHtml(nm):''}
     </div>`;
+},
+renderWrenchSelect(){
+const sel=document.getElementById('trsWrenchSelect');
+if(!sel)return;
+const cur=this.activeWrench().id;
+sel.innerHTML=this.wrenches().map(w=>`<option value="${escapeHtml(w.id)}"${w.id===cur?' selected':''}>${escapeHtml(w.name)} (${this.fmt(w.minNm)}–${this.fmt(w.maxNm)} N·m)</option>`).join('');
+},
+refreshWrench(){this.renderWrenchSelect();this.renderWrenchNote(this.currentTargetNm());},
+onWrenchChange(el){D.torsiWrenchId=(el&&el.value)||'';save();this.refreshWrench();},
+addWrench(){
+const get=id=>document.getElementById(id);
+const name=(get('trsWrenchName').value||'').trim();
+const minNm=parseFloat(get('trsWrenchMin').value),maxNm=parseFloat(get('trsWrenchMax').value);
+if(!name||!(minNm>0)||!(maxNm>minNm)){toast('Isi nama, minimum, dan maksimum (N·m) dengan benar');return;}
+const w={id:'wr_'+Date.now().toString(36),name,minNm,maxNm};
+D.torsiWrenches=[...(Array.isArray(D.torsiWrenches)?D.torsiWrenches:[]),w];
+D.torsiWrenchId=w.id;
+save();
+['trsWrenchName','trsWrenchMin','trsWrenchMax'].forEach(id=>{get(id).value='';});
+this.refreshWrench();
+toast('✅ Kunci ditambahkan');
+},
+async delWrench(){
+const w=this.activeWrench();
+if(w.builtin){toast('Kunci bawaan tidak bisa dihapus');return;}
+if(!await askConfirm('Hapus kunci "'+w.name+'"?'))return;
+D.torsiWrenches=D.torsiWrenches.filter(x=>x.id!==w.id);
+D.torsiWrenchId='';
+save();
+this.refreshWrench();
 },
 scalePositionHtml(nm){
 const marks=MY_WRENCH_SCALE;
@@ -831,76 +919,44 @@ const upperMark=marks[lowerIdx+1]||null;
 if(linesRounded>=10 && upperMark){ lower=upperMark; linesRounded=0; }
 const estimatedNm=lower.nm+linesRounded*perLine;
 const overallFrac=(estimatedNm-MY_WRENCH.minNm)/(MY_WRENCH.maxNm-MY_WRENCH.minNm);
-let posMsg;
-if(linesRounded===0){
-posMsg=`🎯 Sejajarkan garis paling atas gagang dengan angka <b>${this.fmt(lower.nm)}</b> di batang, angka <b>0</b> pada gagang tepat di garis vertikal batang. Tidak perlu maju garis sama sekali.`;
-} else {
-const prevLabel=Math.floor(linesRounded/2)*2;
-const overShoot=linesRounded-prevLabel;
-const nextLabel=prevLabel+2;
-const stepDesc=overShoot===0?`tepat di angka <b>${prevLabel}</b>`:`melewati angka <b>${prevLabel}</b>, lalu berhenti <b>${overShoot} garis</b> setelahnya menuju angka <b>${nextLabel}</b>`;
-posMsg=`🎯 Putar gagang sampai sejajar angka <b>${this.fmt(lower.nm)}</b> di batang (posisi gagang di 0). Lalu putar maju <b>${linesRounded} garis kecil</b> (${stepDesc}) di skala gagang.`;
-}
+const step2=linesRounded===0?'Tidak perlu maju garis — <b>0</b> tepat di garis tengah.':`Putar gagang <b>ke kanan ↻</b> (maju) <b>${linesRounded} garis</b>${linesRounded%2===0?` (berhenti di angka <b>${linesRounded}</b>)`:` (antara angka <b>${linesRounded-1}</b> dan <b>${(linesRounded+1)%10}</b>)`}.`;
 return `<div class="u-mt8">
-      <div class="u-t2 u-mb8">${posMsg}</div>
-      <div class="u-t2 u-mb8">≈ Setelan kamu sekarang <b>${this.fmt(estimatedNm)} Nm</b> (target ${this.fmt(nm)} Nm, selisih ${this.fmt(Math.abs(estimatedNm-nm))} Nm — 1 garis = ${this.fmt(perLine)} Nm).</div>
-      ${this.scaleSvgHtml(overallFrac)}
-      ${this.thimbleSvgHtml(linesRounded+((remainder/perLine)-Math.round(remainder/perLine)))}
+      <div class="u-fs12 u-mb4">1️⃣ Tepi gagang di angka <b>${this.fmt(lower.label||lower.nm)}</b>, gagang di <b>0</b>.</div>
+      <div class="u-fs12 u-mb4">2️⃣ ${step2}</div>
+      <div class="u-t2 u-mb4">↻ Kanan = searah jarum jam dilihat dari ujung gagang: angka naik, tepi gagang bergerak ke arah kepala. Kiri = mundur.</div>
+      <div class="u-t2 u-mb4">🔓 Longgarkan pengunci di ujung gagang sebelum memutar, kencangkan lagi setelahnya.</div>
+      <div class="u-t2 u-mb8">Hasil setelan: ${this.fmt(estimatedNm)} N·m</div>
+      <details><summary class="u-pointer u-fw700">📐 Lihat gambar skala</summary>${this.scaleSvgHtml(overallFrac,linesRounded)}</details>
     </div>`;
 },
-thimbleSvgHtml(lineVal){
-lineVal=Math.max(0,Math.min(9,lineVal));
-const W=300,H=54,padL=20,padR=20,axisY=30;
-const w=W-padL-padR;
-let ticks='';
-for(let i=0;i<=9;i++){
-const x=padL+(i/9)*w;
-const major=i%2===0;
-ticks+=`<line x1="${x}" y1="${axisY-(major?9:5)}" x2="${x}" y2="${axisY}" stroke="var(--text3)" stroke-width="${major?1.4:1}"/>`;
-if(major)ticks+=`<text x="${x}" y="${axisY-12}" font-size="9" font-family="'Space Grotesk',monospace" fill="var(--text2)" text-anchor="middle">${i}</text>`;
-}
-const px=padL+(lineVal/9)*w;
-return `<svg class="u-w100 u-mt2" viewBox="0 0 ${W} ${H}" style="height:auto;display:block" xmlns="http://www.w3.org/2000/svg">
-      <line x1="${padL}" y1="${axisY}" x2="${W-padR}" y2="${axisY}" stroke="var(--text3)" stroke-width="1"/>
-      ${ticks}
-      <polygon points="${px},${axisY+4} ${px-5},${axisY+13} ${px+5},${axisY+13}" fill="var(--accent)"/>
-      <text x="${px}" y="${axisY+24}" font-size="9" font-family="'Space Grotesk',monospace" font-weight="700" fill="var(--accent)" text-anchor="middle">gagang</text>
-    </svg>`;
-},
-scaleSvgHtml(frac){
+// scaleSvgHtml() — meniru batang asli: kepala kunci di atas, angka naik ke atas,
+// dua kolom berselang-seling di kiri/kanan garis tengah, tepi gagang di bawah garis.
+scaleSvgHtml(frac,line){
 frac=Math.max(0,Math.min(1,frac));
-const W=300,H=98,padL=22,padR=22,railY=54,railH=16;
-const railW=W-padL-padR;
-const marks=MY_WRENCH_SCALE;
-const collarCx=padL+frac*railW;
-const collarW=34;
-let ticks='';
+const marks=MY_WRENCH_SCALE,n=marks.length;
+const W=220,H=232,cx=W/2,base=176,step=20;
+const yOf=i=>base-i*step;
+const edge=yOf(frac*(n-1))+6;
+let grad='';
 marks.forEach((m,i)=>{
-const x=padL+(i/(marks.length-1))*railW;
-ticks+=`<line x1="${x}" y1="${railY-2}" x2="${x}" y2="${railY+railH+2}" stroke="var(--text3)" stroke-width="1"/>
-        <text x="${x}" y="${railY-8}" font-size="9" font-family="'Space Grotesk',monospace" fill="var(--text2)" text-anchor="middle">${this.fmt(m.nm)}</text>`;
+const y=yOf(i),d=i%2===0?1:-1;
+grad+=`<polyline points="${cx},${y} ${cx+d*12},${y} ${cx+d*20},${y-7} ${cx+d*27},${y-7}" fill="none" stroke="var(--text2)" stroke-width="1"/>
+        <text x="${cx+d*31}" y="${y-3.5}" font-size="10" font-family="'Space Grotesk',monospace" fill="var(--text)" text-anchor="${d>0?'start':'end'}">${this.fmt(m.label||m.nm)}</text>`;
 });
-let hatch='';
-for(let hx=-collarW/2+4;hx<collarW/2;hx+=5){
-hatch+=`<line x1="${collarCx+hx}" y1="${railY-6}" x2="${collarCx+hx-6}" y2="${railY+railH+6}" stroke="rgba(0,0,0,0.35)" stroke-width="1.4"/>`;
+const k=line||0;
+let thimble='';
+for(let o=-2;o<=2;o++){
+const v=(k+o+10)%10,x=cx-o*24;
+thimble+=`<line x1="${x}" y1="${edge}" x2="${x}" y2="${edge+(v%2===0?11:7)}" stroke="var(--text2)" stroke-width="1.2"/>`;
+if(v%2===0)thimble+=`<text x="${x}" y="${edge+24}" font-size="11" font-family="'Space Grotesk',monospace" font-weight="700" fill="${o===0?'var(--accent)':'var(--text)'}" text-anchor="middle">${v}</text>`;
 }
-return `<svg class="u-w100" viewBox="0 0 ${W} ${H}" style="height:auto;display:block" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="trsRail" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#d8d8de"/><stop offset="45%" stop-color="#8a8a92"/><stop offset="55%" stop-color="#8a8a92"/><stop offset="100%" stop-color="#c4c4cc"/>
-        </linearGradient>
-        <linearGradient id="trsCollar" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#c9c9d2"/><stop offset="50%" stop-color="#e8e8ee"/><stop offset="100%" stop-color="#9d9da6"/>
-        </linearGradient>
-      </defs>
-      <rect x="${padL}" y="${railY}" width="${railW}" height="${railH}" rx="3" fill="url(#trsRail)"/>
-      ${ticks}
-      <g>
-        <rect x="${collarCx-collarW/2}" y="${railY-6}" width="${collarW}" height="${railH+12}" rx="4" fill="url(#trsCollar)" stroke="rgba(0,0,0,0.25)"/>
-        <g style="clip-path:inset(0)">${hatch}</g>
-        <line x1="${collarCx-collarW/2}" y1="${railY-10}" x2="${collarCx-collarW/2}" y2="${railY+railH+10}" stroke="var(--accent)" stroke-width="2.5"/>
-      </g>
-      <text x="${collarCx-collarW/2}" y="${railY+railH+24}" font-size="9.5" font-family="'Space Grotesk',monospace" font-weight="700" fill="var(--accent)" text-anchor="middle">▲ setel di sini</text>
+return `<svg class="u-w100 u-mt2" viewBox="0 0 ${W} ${H}" style="height:auto;max-width:260px;display:block;margin:0 auto" xmlns="http://www.w3.org/2000/svg">
+      <rect x="${cx-70}" y="4" width="140" height="${H-8}" rx="6" fill="var(--surface2)" stroke="var(--border2)"/>
+      <text x="${cx}" y="18" font-size="9" fill="var(--text2)" text-anchor="middle">NEWTON METER · arah kepala ▲</text>
+      <line x1="${cx}" y1="24" x2="${cx}" y2="${base+4}" stroke="var(--text2)" stroke-width="1"/>
+      ${grad}
+      <rect x="${cx-74}" y="${edge}" width="148" height="${Math.max(30,H-edge)}" rx="5" fill="var(--surface3)" fill-opacity="0.92" stroke="var(--accent)" stroke-width="1.5"/>
+      ${thimble}
     </svg>`;
 },
 // CATATAN (audit v1.0-stabilization): toggle ini SENGAJA tidak dipindah ke toggleCardCollapse()
@@ -928,52 +984,12 @@ const L=parseFloat(document.getElementById('trsExtL').value);
 const A=parseFloat(document.getElementById('trsExtA').value);
 const target=this.currentTargetNm();
 const resWrap=document.getElementById('trsExtResult');
+this.renderWrenchNote(target);
 if(!L||!A||target===null){resWrap.style.display='none';return;}
 const setting=target*L/(L+A);
 resWrap.style.display='block';
 document.getElementById('trsExtResultVal').textContent=this.fmt(setting)+' N·m';
 document.getElementById('trsExtResultNote').textContent=`Target sebenarnya di baut tetap ${this.fmt(target)} N·m. Karena kunci diperpanjang jadi ${L+A} mm (asli ${L} mm + ekstensi ${A} mm), kunci di-set ke ${this.fmt(setting)} N·m supaya torsi yang sampai ke baut pas ${this.fmt(target)} N·m.`;
-},
-setPageMode(m){
-this.pageMode=m;
-document.getElementById('trsTopModeNormal').classList.toggle('active',m==='normal');
-document.getElementById('trsTopModeChecklist').classList.toggle('active',m==='checklist');
-document.getElementById('trsSummaryBar').classList.toggle('show',m==='checklist');
-this.renderList();
-this.updateSummary();
-this.persist();
-},
-// toggleCheck()/updateBiaya() — refactor (lihat DESIGN dok. A.5): baca/tulis
-// lewat TorsiVehicleAPI.setCheck() atas this._selectedVehicleId, bukan lagi
-// this.persist() langsung ke D.torsiChecklist[curVehicleId]. Kontrak
-// TorsiVehicleAPI & bentuk D.torsiChecklist tidak berubah (0 perubahan skema)
-// — cuma titik tulisnya yang pindah, supaya field "Pilih Kendaraan" (sesi
-// berikutnya) bisa cek/isi biaya kendaraan lain tanpa ganti curVehicleId
-// global. Fallback ke curVehicleId kalau _selectedVehicleId belum diisi
-// (mis. dipanggil di luar alur open() normal).
-toggleCheck(key){
-const vehicleId=this._selectedVehicleId||curVehicleId;
-this.checked[key]=!this.checked[key];
-this.renderList();
-this.updateSummary();
-TorsiVehicleAPI.setCheck(vehicleId,key,{checked:this.checked[key]});
-},
-updateBiaya(key,val){
-const vehicleId=this._selectedVehicleId||curVehicleId;
-this.biaya[key]=parseFloat(val)||0;
-this.updateSummary();
-TorsiVehicleAPI.setCheck(vehicleId,key,{biaya:this.biaya[key]});
-},
-updateSummary(){
-let total=0,done=0,count=0;
-this.cats.forEach(cat=>cat.items.forEach(it=>{
-const key=this.itemKey(cat.cat,it.name);
-count++;
-if(this.checked[key]){done++;total+=(this.biaya[key]||0);}
-}));
-document.getElementById('trsSummaryProgress').textContent=done+'/'+count;
-document.getElementById('trsSummaryProgressFill').style.width=count?Math.round(done/count*100)+'%':'0%';
-document.getElementById('trsSummaryBiaya').textContent='Rp '+total.toLocaleString('id-ID');
 },
 catatServis(name){
 closeModal('torsiModal');
@@ -1013,7 +1029,7 @@ html+=`<div class="card" style="padding:8px 12px">
         </div>
       </div>`;
 });
-if(totalShown===0)html=`<div class="empty"><div class="empty-icon"></div><div class="empty-text">Part tidak ditemukan. Coba kata kunci lain.</div></div>`;
+if(totalShown===0)html=`<div class="empty"><div class="empty-icon"></div><div class="empty-text">${this.cats.length?'Part tidak ditemukan. Coba kata kunci lain.':'Belum ada data torsi untuk kendaraan ini. Pakai ✍️ Input Manual.'}</div></div>`;
 document.getElementById('trsCatList').innerHTML=html;
 },
 toggleCatCard(headEl){
@@ -1023,9 +1039,6 @@ body.classList.toggle('collapsed');
 chev.classList.toggle('open');
 },
 renderRow(catName,it){
-const key=this.itemKey(catName,it.name);
-const checked=!!this.checked[key];
-const biayaVal=this.biaya[key]||'';
 const stockItem=this.findStock(it.name);
 const torsiHtml=it.noTorque
 ?`<div class="trs-part-torsi"><div class="trs-part-torsi-nm u-fs11 u-ctext3">servis rutin</div></div>`
@@ -1034,20 +1047,13 @@ let extras='';
 if(it.interval)extras+=`<div class="trs-tag-btn trs-tag-interval">🔁 ${escapeHtml(it.interval)}</div>`;
 if(stockItem)extras+=`<div class="trs-tag-btn ${stockItem.qty>0?'stok-ok':'stok-low'}">📦 ${stockItem.qty>0?('Stok '+stockItem.qty+(stockItem.unit?' '+stockItem.unit:'')):'Stok habis'}</div>`;
 extras+=`<div class="trs-tag-btn" data-stop="1" data-action="Torsi.catatServis" data-args="${escapeHtml(JSON.stringify([it.name]))}">🔧 Catat Servis</div>`;
-const checkHtml=`<div class="trs-part-check ${this.pageMode==='checklist'?'show':''} ${checked?'checked':''}" data-stop="1" data-action="Torsi.toggleCheck" data-args="${escapeHtml(JSON.stringify([key]))}">${checked?'✓':''}</div>`;
-let biayaHtml='';
-if(it.consumable){
-biayaHtml=`<div class="trs-biaya-wrap" data-stop="1" data-action="stopPropOnly"><span>💰 Rp</span><input type="number" inputmode="numeric" placeholder="estimasi" value="${biayaVal}" data-oninput="Torsi.updateBiaya" data-oninput-args='${escapeHtml(JSON.stringify([key,'$value']))}'></div>`;
-}
 return `<div class="trs-part-row" data-action="torsiSelectPartIfAllowed" data-args="${escapeHtml(JSON.stringify([!!it.noTorque,catName,it.name]))}">
-      ${checkHtml}
       <div class="trs-part-info">
         <div class="trs-part-name">${escapeHtml(it.name)}</div>
         <div class="trs-part-meta"><span>⌀ ${escapeHtml(it.ulir)}</span>${it.note?('· '+this.noteBadge(it.note)):''}</div>
       </div>
       ${torsiHtml}
       <div class="trs-part-extra-row">${extras}</div>
-      ${biayaHtml}
     </div>`;
 }
 };
@@ -1058,6 +1064,6 @@ return `<div class="trs-part-row" data-action="torsiSelectPartIfAllowed" data-ar
 // binding lexical-scope (bukan properti window), pola fix sama persis
 // window.FuelModal di fuel-modal.js (bug yang sama pernah terjadi &
 // diperbaiki di sana). Tanpa baris ini, semua interaksi modal Kalkulator
-// Torsi (pilih kategori, toggle checklist, mode kalkulator, dst) gagal
+// Torsi (pilih kategori, mode kalkulator, dst) gagal
 // diam-diam.
 if (typeof Torsi !== 'undefined') window.Torsi = Torsi;

@@ -47,5 +47,5 @@ test('car-notes.js — dispatcher-style lookup window["Owner"]["method"] berhasi
   // data-action="Owner.method" -> window[Owner][method].
   assert.equal(typeof ctx.window['BBM']['loadMore'], 'function');
   assert.equal(typeof ctx.window['Servis']['populatePartSelect'], 'function');
-  assert.equal(typeof ctx.window['Torsi']['toggleCheck'], 'function');
+  assert.equal(typeof ctx.window['Torsi']['setCalcMode'], 'function');
 });

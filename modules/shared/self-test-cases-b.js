@@ -441,7 +441,7 @@ D.wishlist=backupWishlist;
 save();
 }
 }},
-{name:'Torsi.scalePositionHtml()/scaleSvgHtml()/thimbleSvgHtml(): tidak crash & hasil valid untuk nilai batas kunci (min/max/tepat kelipatan/tengah garis)', fn:()=>{
+{name:'Torsi.scalePositionHtml()/scaleSvgHtml(): tidak crash & hasil valid untuk nilai batas kunci (min/max/tepat kelipatan/tengah garis)', fn:()=>{
 const testVals=[
 MY_WRENCH.minNm,
 MY_WRENCH.maxNm,

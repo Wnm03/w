@@ -19,3 +19,6 @@ modules/asset/modal-navigasi.js
 # S3601 — tes untuk tema yang sudah dihapus (S3597)
 tests/ui-theme-graphite-neutral.test.js
 tests/s3398-tema-oled-ringan.test.js
+
+# Mode checklist Torsi dilepas (build 3616)
+tests/torsi-toggle-check-vehicle-api-s2.test.js

@@ -20,8 +20,7 @@
 //   5. modules/business/tukang-absensi.js -- 1 titik (checkbox borongan bersama, 0-arg)
 //   6. modules/shop/cobek-order.js -- 1 titik (updateOrderItemHarga, titik ke-2, BEDA dari
 //      selectShopCustomer yang sudah difix di s1603)
-//   7. car-notes.js -- 1 titik (Torsi.updateBiaya, key string arbitrer -> literal lewat
-//      escapeHtml(JSON.stringify([key,'$value'])), pola sama Penyusutan.updateParam SA18a)
+//   7. (dihapus) Torsi.updateBiaya -- mode checklist Torsi sudah dilepas.
 //
 // DITUNDA ke sesi 2 (TIDAK dikerjakan sesi ini, sesuai keputusan pemilik project --
 // blast radius kecil per patch): modules/asset/aset-emas-impor.js (onblur rangkap 2
@@ -110,12 +109,6 @@ const SRC_COBEKORDER = readSrc('modules/shop/cobek-order.js');
 test('s1605 gate: updateOrderItemHarga data-oninput tersedia di cobek-order.js (titik ke-2, beda dari s1603)', () => {
   assert.ok(SRC_COBEKORDER.includes(`data-oninput="updateOrderItemHarga" data-oninput-args='[${'${i}'},"$value"]'`));
   assert.ok(!SRC_COBEKORDER.includes('oninput="updateOrderItemHarga('));
-});
-
-const SRC_CARNOTES = readSrc('car-notes.js');
-test('s1605 gate: Torsi.updateBiaya data-oninput (key literal via escapeHtml(JSON.stringify)) tersedia di car-notes.js', () => {
-  assert.ok(SRC_CARNOTES.includes(`data-oninput="Torsi.updateBiaya" data-oninput-args='${'${escapeHtml(JSON.stringify([key,\'$value\']))}'}'`));
-  assert.ok(!SRC_CARNOTES.includes("oninput=\"Torsi.updateBiaya("));
 });
 
 // ---- Lapis B: dispatcher ASLI end-to-end (diekstrak dari source, tidak diubah sesi ini) ----
@@ -272,13 +265,3 @@ test('s1605 end-to-end (input): updateOrderItemHarga(i,$value) dataset persis ha
   assert.deepEqual(calls, [[3, '12000']]);
 });
 
-test('s1605 end-to-end (input): Torsi.updateBiaya(key,$value) dataset persis hasil migrasi, key string arbitrer (kutip) aman', () => {
-  const calls = [];
-  const stub = { Torsi: { updateBiaya: (...args) => calls.push(args) } };
-  const dispatchChange = makeChangeDispatcher(stub);
-  const key = "kampas rem 'depan'";
-  const el = makeFakeChangeEl({ oninput: 'Torsi.updateBiaya', oninputArgs: JSON.stringify([key, '$value']) });
-  el.value = '30000';
-  dispatchChange({ type: 'input', target: el });
-  assert.deepEqual(calls, [[key, '30000']]);
-});
