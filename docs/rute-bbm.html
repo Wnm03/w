@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://router.project-osrm.org; object-src 'none'; base-uri 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rute dan BBM</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#eef1f0;--ink:#17252a;--line:#b9c5c4;--road:#0b6e8f;--fuel:#c8102e;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#142024;--ink:#e6eeee;--line:#3d5258;--road:#4fc3e8;--fuel:#ff6b7d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+#map{height:52vh}
+main{padding:12px;max-width:640px;margin:auto}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label{font-size:14px}
+input,select,button{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit}
+.row{display:flex;gap:8px;margin:10px 0}
+#total{font-size:22px;font-weight:700;margin:12px 0 4px}
+li{padding:6px 0;border-bottom:1px solid var(--line)}
+li b{color:var(--fuel)}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<main>
+  <p><a href="index.html">Kembali ke aplikasi</a></p>
+  <div id="total" aria-live="polite">Ketuk peta untuk titik berangkat, lalu tujuan.</div>
+  <div id="info"></div>
+  <ol id="stops"></ol>
+  <div class="row">
+    <button id="gps">Mulai dari lokasi saya</button>
+    <button id="undo">Hapus titik terakhir</button>
+  </div>
+  <label>Kendaraan<select id="veh"><option value="">Isi manual</option></select></label>
+  <p id="vnote"></p>
+  <div class="grid">
+    <label>Konsumsi (km/liter)<input id="kml" type="number" inputmode="decimal" value="12"></label>
+    <label>Kapasitas tangki (liter)<input id="tank" type="number" inputmode="decimal" value="40"></label>
+    <label>Isi tangki sekarang (liter)<input id="now" type="number" inputmode="decimal" value="20"></label>
+    <label>Cadangan minimal (liter)<input id="res" type="number" inputmode="decimal" value="5"></label>
+    <label>Harga per liter (Rp)<input id="price" type="number" inputmode="numeric" placeholder="isi harga"></label>
+  </div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="rute-bbm.js"></script>
+</body>
+</html>

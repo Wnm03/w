@@ -1,6 +1,6 @@
 // Service Worker - Keluarga W
 // S1818: cache only static app assets; keep navigations fresh when online.
-const CACHE_NAME = 'kw-cache-v3623';
+const CACHE_NAME = 'kw-cache-v3626';
 const CACHE_PREFIX = 'kw-cache-';
 // P1 (S3086): versi build dibaca dari CACHE_NAME; aset JS/CSS ber-?v=<versi aktif> bersifat immutable per build.
 const BUILD_VERSION = CACHE_NAME.replace(CACHE_PREFIX + 'v', '');
@@ -238,7 +238,9 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   // S3368: pustaka CDN pin (jsPDF, Tesseract, dst.) cache-first di RUNTIME_CACHE agar OCR/PDF/XLSX jalan offline.
   if (isRuntimeCdnUrl(request.url)) { event.respondWith(runtimeCacheFirst(event)); return; }
-  if (!isSameOriginStatic(request)) return;
+  // Navigasi ke root/direktori (tanpa ekstensi) juga wajib ditangani agar app bisa dibuka offline.
+  const rootNav = request.mode === 'navigate' && new URL(request.url).origin === self.location.origin;
+  if (!rootNav && !isSameOriginStatic(request)) return;
 
   // HTML navigations should prefer the newest deployed shell while online.
   if (isNavigation(request)) {

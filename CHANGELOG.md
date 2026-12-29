@@ -1,3 +1,11 @@
+## UCP-sync 2 — Renov: tombol pembaruan otomatis dari UCP (satu domain)
+
+- Detail proyek menawarkan pembaruan UCP; diterapkan setelah konfirmasi. Impor CSV tetap ada.
+
+## UCP-sync — Renov: impor CSV UCP berbasis ID (kumulatif di S3610)
+
+- CSV berkolom "ID UCP": tambah/perbarui tanpa dobel; item sudah dibayar tidak diubah; tidak ada hapus otomatis. CSV lain tidak berubah. Build ulang resmi.
+
 ## S3610 — Torsi: arah putar gagang diperjelas (kumulatif di S3609)
 - Instruksi menyebut putar ke kanan (maju) / kiri (mundur) + pengingat pengunci.
 

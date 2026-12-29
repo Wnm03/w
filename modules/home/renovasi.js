@@ -510,6 +510,7 @@ const parsed=Renov._parseCSV(raw),sect=Renov._csvItemSection(parsed.rows),rows=s
 const header=rows[0].map(v=>String(v||'').trim().toLowerCase().replace(/[\s_/-]+/g,''));const find=(names)=>header.findIndex(h=>names.includes(h));
 const nameIdx=find(['item','nama','namaitem','namabarang']);const catIdx=find(['kategori','category']);const sizeIdx=find(['ukuran','ukurankebutuhan','size']);const priceIdx=find(['harga','hargarencana','nominal','price']);
 if(nameIdx<0||priceIdx<0)throw new Error('Header wajib: Item/Nama dan Harga');
+const idIdx=find(['iducp']);if(idIdx>=0){await Renov._ucpImport(projectId,rows.slice(1).map(r=>({key:String(r[idIdx]||'').trim(),name:String(r[nameIdx]||'').trim().replace(/^'(?=[=+\-@])/,''),ukuran:sizeIdx>=0?String(r[sizeIdx]||'').trim():'',harga:Math.round(Renov._renovParsePrice(String(r[priceIdx]||'').trim()))})));return;}
 const keyOf=(name,cat,size,price)=>[name,cat,size,price].map(v=>String(v||'').trim().toLowerCase().replace(/\s+/g,' ')).join('|');
 const exist=Renov._existingItemCounts(p.items),seen=new Set();const valid=[],invalid=[],previewValues=[];let skipExist=0,skipRepeat=0;
 rows.slice(1).forEach((r,i)=>{const name=String(r[nameIdx]||'').trim(),category=catIdx>=0?String(r[catIdx]||'').trim():'',size=sizeIdx>=0?String(r[sizeIdx]||'').trim():'';const priceRaw=String(r[priceIdx]||'').trim();const price=Math.round(Renov._renovParsePrice(priceRaw));/* S19-C #94: rupiah utuh */if(!name){invalid.push({line:i+2+off,reason:'Nama item kosong'});return;}if(!priceRaw||!Number.isFinite(price)||price<=0){invalid.push({line:i+2+off,reason:'Harga harus angka lebih dari 0'});return;}const key=keyOf(name,category,size,price),dk=Renov._itemDupKey(name,price);if((exist.get(dk)||0)>0){exist.set(dk,exist.get(dk)-1);seen.add(key);skipExist++;invalid.push({line:i+2+off,reason:'Duplikat item (sudah ada)',dup:true});return;}if(seen.has(key)){skipRepeat++;invalid.push({line:i+2+off,reason:'Duplikat item (berulang di file)',dup:true});return;}seen.add(key);valid.push({id:uid(),name,category,ukuran:size,harga:price,paid:false,txId:null,paidDate:null,tglBayar:'',accountId:'',note:'',payments:undefined});previewValues.push({name,raw:priceRaw,parsed:price});});
@@ -521,6 +522,70 @@ if(!await askConfirm(preview,{title:'Konfirmasi Import CSV',okText:`Import ${val
 p.items=p.items||[];const start=p.items.length;p.items.push(...valid);if(save()===false){p.items.splice(start,valid.length);toast('⚠️ Import dibatalkan karena penyimpanan gagal');return;}
 Renov.render();if(sameId(Renov.curId,p.id))Renov.renderDetail();toast(`✅ ${valid.length} item rencana berhasil diimpor; ${invalid.length} baris dilewati`);
 }catch(err){toast('⚠️ Import CSV gagal: '+(err&&err.message||'format tidak valid'));}finally{input.remove();}}, {once:true});input.click();
+},
+// Sinkron CSV UCP (kolom "ID UCP"): item dicocokkan lewat ID tetap, bukan nama+harga.
+// Item yang sudah dibayar tidak pernah diubah; tidak ada item yang dihapus otomatis.
+_ucpPlan(data,items){
+const keys=new Set();for(const d of data){if(!d.key||!d.name||!Number.isFinite(d.harga)||d.harga<=0)throw new Error('Baris UCP tidak lengkap atau harga tidak valid: '+(d.name||d.key||'?'));if(keys.has(d.key))throw new Error('ID UCP ganda di file: '+d.name);keys.add(d.key);}
+if(!data.length)throw new Error('File tidak berisi item');
+const norm=v=>String(v||'').trim().toLowerCase().replace(/\s+/g,' '),project=k=>String(k).split('~')[0];
+const paid=it=>!!(it.paid||it.txId||it.paidDate||(it.payments||[]).length||_renovItemPaidAmount(it)>0);
+const used=new Set(),plan={add:[],update:[],same:[],locked:[],orphan:[],other:0};
+for(const d of data){
+let it=items.find(x=>x.ucpKey===d.key);
+if(!it){const c=items.filter(x=>!x.ucpKey&&!used.has(x)&&norm(x.name)===norm(d.name)&&(Number(x.harga)===d.harga||/ x Rp/.test(x.ukuran||'')));if(c.length===1)it=c[0];}
+if(!it){plan.add.push(d);continue;}
+used.add(it);
+const changed=Number(it.harga)!==d.harga||String(it.ukuran||'')!==d.ukuran||norm(it.name)!==norm(d.name);
+(!changed?plan.same:paid(it)?plan.locked:plan.update).push({it,d});
+}
+const mine=new Set(data.map(d=>project(d.key)));
+plan.orphan=items.filter(x=>x.ucpKey&&mine.has(project(x.ucpKey))&&!keys.has(x.ucpKey));
+plan.other=items.filter(x=>x.ucpKey&&!mine.has(project(x.ucpKey))).length;
+return plan;
+},
+async _ucpImport(projectId,data){
+const find=()=>D.renovProjects.find(x=>sameId(x.id,projectId));
+let p=find();if(!p)throw new Error('Proyek tidak ditemukan');
+let plan=Renov._ucpPlan(data,p.items||[]);
+const link=plan.same.filter(x=>!x.it.ucpKey).length;
+if(!plan.add.length&&!plan.update.length&&!link&&!plan.locked.length&&!plan.orphan.length){toast('✅ Sudah sinkron dengan UCP, tidak ada perubahan');return;}
+const list=(title,a,f)=>a.length?`\n\n${title} (${a.length}):\n${a.slice(0,6).map(f).join('\n')}${a.length>6?'\n…':''}`:'';
+const text=`Sinkron UCP ke ${p.name}: ${plan.add.length} baru, ${plan.update.length} diperbarui, ${plan.same.length} sama.\nTotal di file: ${fmtFull(data.reduce((s,d)=>s+d.harga,0))}`
++list('Baru',plan.add,d=>`${d.name}: ${fmtFull(d.harga)}`)
++list('Diperbarui',plan.update,x=>`${x.d.name}: ${fmtFull(x.it.harga)} → ${fmtFull(x.d.harga)}`)
++list('Sudah dibayar, TIDAK diubah',plan.locked,x=>`${x.it.name}: di KW ${fmtFull(x.it.harga)}, di UCP ${fmtFull(x.d.harga)}`)
++list('Tidak ada lagi di UCP, TIDAK dihapus',plan.orphan,x=>x.name)
++(plan.other?`\n\nPerhatian: proyek ini sudah berisi ${plan.other} item dari proyek UCP lain.`:'');
+if(!await askConfirm(text,{title:'Sinkron dari UCP',okText:'Terapkan'}))return;
+p=find();if(!p)throw new Error('Proyek tidak ditemukan');
+p.items=p.items||[];plan=Renov._ucpPlan(data,p.items);
+const before=JSON.stringify(p.items);
+plan.same.forEach(x=>{x.it.ucpKey=x.d.key;});
+plan.update.forEach(x=>{Object.assign(x.it,{ucpKey:x.d.key,name:x.d.name,ukuran:x.d.ukuran,harga:x.d.harga});delete x.it.qty;delete x.it.hargaSatuan;delete x.it.ongkir;});
+plan.add.forEach(d=>p.items.push({id:uid(),ucpKey:d.key,name:d.name,category:Renov._renovExpenseCategory(''),grup:'Bahan UCP',ukuran:d.ukuran,harga:d.harga,paid:false,txId:null,paidDate:null,tglBayar:'',accountId:'',note:'',payments:undefined}));
+if(save()===false){p.items=JSON.parse(before);toast('⚠️ Sinkron dibatalkan karena penyimpanan gagal');return;}
+Renov.render();if(sameId(Renov.curId,p.id))Renov.renderDetail();
+toast(`✅ UCP: ${plan.add.length} ditambah, ${plan.update.length} diperbarui${plan.locked.length?`, ${plan.locked.length} sudah dibayar dibiarkan`:''}`);
+},
+// Kotak keluar UCP (satu domain). Data rusak diabaikan.
+_ucpBox(){
+try{const b=JSON.parse(localStorage.getItem('ucp-kw-sync')||'null');return b&&b.v===1&&b.projects&&typeof b.projects==='object'?Object.entries(b.projects).filter(([,v])=>v&&Array.isArray(v.rows)&&v.rows.length&&v.rows.length<=500):[];}catch(e){console.warn('[Renov] data UCP tidak terbaca',e);return [];}
+},
+// Tawarkan pembaruan: proyek tertaut bila ada perubahan; proyek belum tertaut bisa memilih sumber.
+_ucpOffers(p){
+const id=k=>String(k).trim().toLowerCase().replace(/~/g,'-'),linkOf=x=>{const it=(x.items||[]).find(i=>i.ucpKey);return it?it.ucpKey.split('~')[0]:'';};
+const mine=linkOf(p),taken=new Set(D.renovProjects.filter(x=>x!==p).map(linkOf));
+return Renov._ucpBox().filter(([k,v])=>{if(mine?id(k)!==mine:taken.has(id(k)))return false;try{const r=Renov._ucpPlan(v.rows,p.items||[]);return r.add.length+r.update.length>0;}catch(e){return false;}});
+},
+_ucpBanner(p,listEl){
+let el=document.getElementById('renovUcpBox');
+if(!el){el=document.createElement('div');el.id='renovUcpBox';listEl.parentNode.insertBefore(el,listEl);}
+el.innerHTML=Renov._ucpOffers(p).map(([k,v])=>`<button class="btn u-mb12" data-action="Renov.ucpSync" data-args="${escapeHtml(JSON.stringify([p.id,k]))}">🔄 Ada pembaruan dari UCP: ${escapeHtml(String(v.name||'proyek'))}</button>`).join('');
+},
+async ucpSync(projectId,ucpId){
+const hit=Renov._ucpBox().find(([k])=>k===ucpId);if(!hit){toast('⚠️ Data UCP tidak ditemukan, hitung ulang RAB di UCP');return;}
+try{await Renov._ucpImport(projectId,hit[1].rows);}catch(err){toast('⚠️ Sinkron UCP gagal: '+(err&&err.message||'data tidak valid'));}
 },
 async exportPDF(projectId){
 const p=D.renovProjects.find(x=>sameId(x.id,projectId));if(!p){toast('⚠️ Proyek tidak ditemukan');return false;}
@@ -698,6 +763,7 @@ document.getElementById('renovDetPct').textContent=pct+'% selesai';
 document.getElementById('renovDetCount').textContent=`${t.paidCount}/${t.count} item lunas`;
 const listEl=document.getElementById('renovItemList');
 Renov.renderFundPanel(p);
+Renov._ucpBanner(p,listEl);
 if(!t.count){
 listEl.innerHTML='<div class="empty"><div class="empty-icon"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg></div><div class="empty-text">Belum ada item biaya</div></div>';
 return;

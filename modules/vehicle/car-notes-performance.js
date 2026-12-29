@@ -3,14 +3,16 @@
  * No duplicate business logic: all calculations still belong to existing SoT engines.
  */
 (function(g){'use strict';
-  const state={revision:0,cache:new Map(),metrics:{renders:0,byTab:{},cacheHits:0,cacheMisses:0,last:null,profiles:{},samples:[]}};
+  const CACHE_MAX_ENTRIES=120;
+  const state={revision:0,cache:new Map(),metrics:{renders:0,byTab:{},cacheHits:0,cacheMisses:0,cacheEvictions:0,last:null,profiles:{},samples:[]}};
   const perfEnabled=()=>typeof window!=='undefined'&&window.__APP_PERF_ENABLED===true;
   const now=()=>typeof performance!=='undefined'&&typeof performance.now==='function'?performance.now():Date.now();
   const arr=v=>Array.isArray(v)?v:[];
   function rev(){return state.revision;}
+  function clearCache(reason){const removed=state.cache.size;state.cache.clear();state.metrics.last={type:'cache-clear',reason:reason||'manual',removed,revision:state.revision,at:Date.now()};return removed;}
   function bump(reason){state.revision++;state.cache.clear();state._auditResult=null;state._auditRevision=-1;state.metrics.last={type:'invalidate',reason:reason||'mutation',revision:state.revision,at:Date.now()};return state.revision;}
-  function key(domain,id){return domain+'::'+String(id||'fleet')+'::'+state.revision;}
-  function memo(domain,id,fn){const k=key(domain,id);if(state.cache.has(k)){state.metrics.cacheHits++;return state.cache.get(k);}state.metrics.cacheMisses++;const value=fn();state.cache.set(k,value);return value;}
+  function key(domain,id){return String(domain==null?'default':domain)+'::'+String(id==null||id===''?'fleet':id)+'::'+state.revision;}
+  function memo(domain,id,fn){if(typeof fn!=='function')return undefined;const k=key(domain,id);if(state.cache.has(k)){const cached=state.cache.get(k);state.cache.delete(k);state.cache.set(k,cached);state.metrics.cacheHits++;return cached;}state.metrics.cacheMisses++;const value=fn();if(value===undefined)return value;state.cache.set(k,value);if(state.cache.size>CACHE_MAX_ENTRIES){const oldest=state.cache.keys().next().value;state.cache.delete(oldest);state.metrics.cacheEvictions++;}return value;}
   function render(tab){state.metrics.renders++;const t=String(tab||'unknown');state.metrics.byTab[t]=(state.metrics.byTab[t]||0)+1;state.metrics.last={type:'render',tab:t,revision:state.revision,at:Date.now()};}
   function profile(name,fn,meta){
     if(typeof fn!=='function')return undefined;
@@ -101,8 +103,8 @@
     state._auditResult=result;
     return result;
   }
-  function snapshot(){return {revision:state.revision,metrics:JSON.parse(JSON.stringify(state.metrics)),cacheSize:state.cache.size,featureParity:inventory()};}
-  const api={revision:rev,bump,invalidate:bump,memo,render,profile,resetProfiles,profileReport,beginRender,finishRender,inventory,domainSignatures,runIncremental,auditCurrent,snapshot};
+  function snapshot(){return {revision:state.revision,metrics:JSON.parse(JSON.stringify(state.metrics)),cacheSize:state.cache.size,cacheMaxEntries:CACHE_MAX_ENTRIES,featureParity:inventory()};}
+  const api={revision:rev,bump,invalidate:bump,memo,clearCache,render,profile,resetProfiles,profileReport,beginRender,finishRender,inventory,domainSignatures,runIncremental,auditCurrent,snapshot};
   g.CarNotesPerformance=api;
   if(typeof module!=='undefined')module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
