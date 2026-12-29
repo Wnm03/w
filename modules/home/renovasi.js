@@ -578,10 +578,20 @@ const id=k=>String(k).trim().toLowerCase().replace(/~/g,'-'),linkOf=x=>{const it
 const mine=linkOf(p),taken=new Set(D.renovProjects.filter(x=>x!==p).map(linkOf));
 return Renov._ucpBox().filter(([k,v])=>{if(mine?id(k)!==mine:taken.has(id(k)))return false;try{const r=Renov._ucpPlan(v.rows,p.items||[]);return r.add.length+r.update.length>0;}catch(e){return false;}});
 },
+// UCP dibundel di folder ucp/ (satu origin, jadi kotak keluar localStorage terbaca). index.html ditulis eksplisit.
+openUcp(){window.open('ucp/index.html','_blank');},
 _ucpBanner(p,listEl){
+// Siapkan cache offline UCP saat detail proyek dibuka (bukan saat startup KW, agar tetap ringan).
+if(!Renov._ucpSwAsked&&typeof navigator!=='undefined'&&navigator.serviceWorker&&location.protocol!=='file:'){Renov._ucpSwAsked=true;navigator.serviceWorker.register('ucp/sw.js').catch(e=>{Renov._ucpSwAsked=false;console.warn('[UCP] cache offline belum siap:',e&&e.message);});}
+// UCP di tab lain menulis localStorage; event 'storage' memperbarui tombol tanpa buka ulang proyek. Dipasang sekali.
+Renov._ucpView={id:p.id,listEl};
+if(!Renov._ucpListening&&typeof window!=='undefined'&&window.addEventListener){Renov._ucpListening=true;window.addEventListener('storage',e=>{if(e.key!=='ucp-kw-sync')return;const v=Renov._ucpView,cur=v&&v.listEl.isConnected&&(D.renovProjects||[]).find(x=>x.id===v.id);if(cur)Renov._ucpBanner(cur,v.listEl);});}
 let el=document.getElementById('renovUcpBox');
-if(!el){el=document.createElement('div');el.id='renovUcpBox';listEl.parentNode.insertBefore(el,listEl);}
-el.innerHTML=Renov._ucpOffers(p).map(([k,v])=>`<button class="btn u-mb12" data-action="Renov.ucpSync" data-args="${escapeHtml(JSON.stringify([p.id,k]))}">🔄 Ada pembaruan dari UCP: ${escapeHtml(String(v.name||'proyek'))}</button>`).join('');
+if(!el){el=document.createElement('div');el.id='renovUcpBox';
+// Taruh di bawah bilah progres supaya terlihat tanpa scroll; cadangan: di atas daftar item.
+const row=document.getElementById('renovDetPct'),top=row&&row.parentNode;
+if(top&&top.parentNode)top.parentNode.insertBefore(el,top.nextSibling);else listEl.parentNode.insertBefore(el,listEl);}
+el.innerHTML=Renov._ucpOffers(p).map(([k,v])=>`<button class="btn u-mb12" data-action="Renov.ucpSync" data-args="${escapeHtml(JSON.stringify([p.id,k]))}">🔄 Ada pembaruan dari UCP: ${escapeHtml(String(v.name||'proyek'))}</button>`).join('')+'<button class="btn btn-ghost u-mb12" data-action="Renov.openUcp">🧮 Buka UCP</button>';
 },
 async ucpSync(projectId,ucpId){
 const hit=Renov._ucpBox().find(([k])=>k===ucpId);if(!hit){toast('⚠️ Data UCP tidak ditemukan, hitung ulang RAB di UCP');return;}

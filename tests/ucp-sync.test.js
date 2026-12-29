@@ -20,3 +20,12 @@ test('UCP sync: file cacat ditolak utuh',()=>{
   assert.throws(()=>plan([row('p~a',0)],[]));
   assert.throws(()=>plan([row('',5)],[]));
 });
+
+test('UCP dibundel: berkas precache UCP lengkap dan service worker KW melewati ucp/',()=>{
+  const root=path.join(__dirname,'..');
+  const sw=fs.readFileSync(path.join(root,'ucp','sw.js'),'utf8');
+  const assets=[...sw.match(/const ASSETS=\[(.*?)\]/)[1].matchAll(/'\.\/([^']+)'/g)].map(m=>m[1]);
+  assert.ok(assets.length>10);
+  assert.deepStrictEqual(assets.filter(a=>!fs.existsSync(path.join(root,'ucp',a))),[]);
+  assert.match(fs.readFileSync(path.join(root,'sw.js'),'utf8'),/ucp\(\\\/\|\$\)/);
+});

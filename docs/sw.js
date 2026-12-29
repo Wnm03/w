@@ -1,6 +1,6 @@
 // Service Worker - Keluarga W
 // S1818: cache only static app assets; keep navigations fresh when online.
-const CACHE_NAME = 'kw-cache-v3626';
+const CACHE_NAME = 'kw-cache-v3631';
 const CACHE_PREFIX = 'kw-cache-';
 // P1 (S3086): versi build dibaca dari CACHE_NAME; aset JS/CSS ber-?v=<versi aktif> bersifat immutable per build.
 const BUILD_VERSION = CACHE_NAME.replace(CACHE_PREFIX + 'v', '');
@@ -236,6 +236,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const request = event.request;
+  // UCP (ucp/) punya service worker sendiri; jangan dijawab dengan shell KW.
+  if (/\/ucp(\/|$)/.test(new URL(request.url, self.location.origin).pathname)) return;
   // S3368: pustaka CDN pin (jsPDF, Tesseract, dst.) cache-first di RUNTIME_CACHE agar OCR/PDF/XLSX jalan offline.
   if (isRuntimeCdnUrl(request.url)) { event.respondWith(runtimeCacheFirst(event)); return; }
   // Navigasi ke root/direktori (tanpa ekstensi) juga wajib ditangani agar app bisa dibuka offline.

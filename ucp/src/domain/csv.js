@@ -1,0 +1,47 @@
+import {makePart} from './models.js';
+const HEAD=['proyek','nama','material','panjang_mm','lebar_mm','jumlah','boleh_putar'];
+const fold=s=>String(s??'').trim().toLowerCase();
+
+// Pemisah ; atau , (dibaca dari baris judul), mendukung sel bertanda kutip.
+export function parseCsv(text){
+ const t=String(text).replace(/^\uFEFF/,''),first=t.split(/\r?\n/,1)[0],sep=first.includes(';')?';':',',rows=[];let row=[],cell='',quoted=false;
+ for(let i=0;i<t.length;i++){const c=t[i];
+  if(quoted){if(c!=='"')cell+=c;else if(t[i+1]==='"'){cell+='"';i++;}else quoted=false;}
+  else if(c==='"'&&!cell)quoted=true;
+  else if(c===sep){row.push(cell);cell='';}
+  else if(c==='\n'){row.push(cell);rows.push(row);row=[];cell='';}
+  else if(c!=='\r')cell+=c;
+ }
+ if(quoted)throw new Error('Tanda kutip CSV tidak berpasangan');
+ row.push(cell);rows.push(row);
+ return rows.filter(r=>r.some(v=>v.trim()));
+}
+// Titik = pemisah ribuan bila diikuti tepat tiga angka (1.220), selain itu desimal.
+const number=s=>{const t=String(s).trim();return Number(/,|^\d{1,3}(\.\d{3})+$/.test(t)?t.replace(/\./g,'').replace(',','.'):t);};
+const sign=p=>[p.projectId??'',fold(p.name),p.materialId,p.lengthUm,p.widthUm??'',p.quantity].join('|');
+
+// Semua baris diperiksa dulu; satu baris salah membatalkan seluruh impor.
+export function partsFromCsv(text,{materials,projects,parts,projectId=null}){
+ const [head,...rows]=parseCsv(text);
+ const at=Object.fromEntries(HEAD.map(h=>[h,(head||[]).findIndex(x=>fold(x)===h)]));
+ for(const h of ['nama','material','panjang_mm','jumlah'])if(at[h]<0)throw new Error(`Kolom "${h}" tidak ada`);
+ if(!rows.length)throw new Error('File tidak berisi part');
+ const find=(list,name,label,line)=>{const hit=list.filter(x=>fold(x.name)===fold(name));if(hit.length!==1)throw new Error(`Baris ${line}: ${label} "${name}" ${hit.length?'ganda':'belum ada'}`);return hit[0].id;};
+ const seen=new Set(parts.map(sign)),add=[];let skipped=0;
+ rows.forEach((r,i)=>{
+  const line=i+2,get=h=>at[h]<0?'':String(r[at[h]]??'').trim().replace(/^'(?=[=+\-@])/,'');
+  const name=get('nama'),quantity=number(get('jumlah')),length=number(get('panjang_mm')),width=get('lebar_mm')?number(get('lebar_mm')):null;
+  if(!name)throw new Error(`Baris ${line}: nama kosong`);
+  if(!Number.isInteger(quantity)||quantity<1||quantity>5000)throw new Error(`Baris ${line}: jumlah harus 1 sampai 5.000`);
+  if(!(length>0&&Number.isFinite(length))||width!==null&&!(width>0&&Number.isFinite(width)))throw new Error(`Baris ${line}: ukuran tidak valid`);
+  const part=makePart({materialId:find(materials,get('material'),'material',line),projectId:get('proyek')?find(projects,get('proyek'),'proyek',line):projectId,name,lengthMm:length,widthMm:width,quantity,allowRotate:!['tidak','no','0'].includes(fold(get('boleh_putar')))});
+  if(seen.has(sign(part)))skipped++;else add.push(part);
+ });
+ return {add,skipped};
+}
+export function partsToCsv(parts,{materials,projects}){
+ const name=(list,id)=>list.find(x=>x.id===id)?.name||'';
+ const cell=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s=`'${s}`;return /[;"\r\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;};
+ const mm=um=>um?String(um/1000).replace('.',','):'';
+ return '\uFEFF'+[HEAD,...parts.map(p=>[name(projects,p.projectId),p.name,name(materials,p.materialId),mm(p.lengthUm),mm(p.widthUm),p.quantity,p.allowRotate?'ya':'tidak'])].map(r=>r.map(cell).join(';')).join('\r\n');
+}

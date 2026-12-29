@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f4f3ef"><meta name="description" content="Universal Cutlist Pro — perencanaan pemotongan material untuk workshop.">
+  <meta name="application-name" content="Universal Cutlist Pro"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg"><link rel="apple-touch-icon" href="./icon-192.png"><link rel="stylesheet" href="./styles.css">
+  <title>Universal Cutlist Pro</title>
+</head>
+<body>
+  <a class="skip-link" href="#home">Lewati ke konten utama</a>
+  <header class="topbar">
+    <a class="brand" href="#home" aria-label="UCP beranda"><span class="brand-mark">U</span><span class="brand-copy"><strong>Universal Cutlist</strong><small>PRO · WORKSPACE</small></span></a>
+    <div class="top-actions"><span id="connection-state" class="local-state" role="status"><i></i> Tersimpan di perangkat</span><button id="install-app" class="button button-quiet" hidden>Instal UCP</button><button id="check-update" class="button button-quiet" hidden>Perbarui aplikasi</button><button id="backup" class="button button-quiet">Backup data</button><label class="button button-quiet file-button">Pulihkan<input id="restore-file" type="file" accept="application/json"></label></div>
+  </header>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="nav-label">RUANG KERJA</div>
+      <nav id="nav" aria-label="Navigasi utama">
+        <button class="nav-item active" data-store="projects"><span class="nav-icon">▦</span><span>Proyek</span></button>
+        <button class="nav-item" data-store="materials"><span class="nav-icon">◈</span><span>Material</span></button>
+        <button class="nav-item" data-store="stocks"><span class="nav-icon">▤</span><span>Persediaan</span></button>
+        <button class="nav-item" data-store="parts"><span class="nav-icon">☷</span><span>Daftar potong</span></button>
+        <button class="nav-item" data-store="plans"><span class="nav-icon">⌁</span><span>Hasil optimasi</span></button>
+      </nav>
+      <div class="sidebar-foot"><span class="foot-mark">U</span><div><b>UCP 1.0.0 RC</b><small>Offline workspace</small></div></div>
+    </aside>
+    <main id="home" class="main-content">
+      <div class="page-heading"><div><div class="overline">WORKSHOP MANAGEMENT</div><h1 id="page-title">Ringkasan kerja</h1><p id="page-subtitle">Data dasar untuk perencanaan pemotongan material.</p></div><div class="today" id="today"></div></div>
+      <div id="backup-reminder" class="backup-reminder" role="status" hidden><span id="backup-age"></span><button id="backup-now" class="button button-outline">Backup sekarang</button></div>
+      <section class="overview" aria-label="Ringkasan data">
+        <article class="metric"><span class="metric-label">PROYEK</span><strong id="count-projects">0</strong><small>Terdaftar</small></article>
+        <article class="metric"><span class="metric-label">JENIS MATERIAL</span><strong id="count-materials">0</strong><small>Material master</small></article>
+        <article class="metric"><span class="metric-label">STOK TERCATAT</span><strong id="count-stocks">0</strong><small>Baris persediaan</small></article>
+        <article class="metric"><span class="metric-label">KEBUTUHAN POTONG</span><strong id="count-parts">0</strong><small id="part-total">0 pcs keseluruhan</small></article>
+      </section>
+      <section class="workspace-panel">
+        <div class="panel-heading"><div><div class="overline">DATA WORKSPACE</div><h2 id="list-title">Proyek</h2></div><button id="add" class="button button-primary"><span>＋</span> Tambah data</button></div>
+        <div class="toolbar"><label class="search-box"><span>⌕</span><input id="search" type="search" placeholder="Cari nama atau keterangan…" autocomplete="off"></label><span id="record-count" class="record-count">0 data</span></div>
+        <div id="csv-tools" class="optimizer-actions" hidden><button id="csv-export" class="button button-outline">Ekspor CSV part</button><label class="button button-outline file-button">Impor CSV part<input id="csv-import" type="file" accept=".csv,text/csv"></label></div>
+        <div id="records" class="records" aria-live="polite"></div>
+      </section>
+      <section class="optimizer-panel">
+        <div class="optimizer-head"><div><div class="overline">RENCANA POTONG</div><h2>Optimasi pemotongan</h2><p>Susun rencana potong dari data persediaan dan daftar part.</p></div></div>
+        <div class="optimizer-controls"><label>Sisa minimum <span>mm</span><input id="min-remnant" type="number" min="0" step="1" value="300"></label><label>Proyek<select id="project-select"><option value="">Semua part</option></select></label><label>Stok dipakai<select id="stock-select"><option value="">Otomatis (gabung stok cocok)</option></select></label><label>Lebar mata potong <span>mm</span><input id="kerf" type="number" min="0" step="0.1" value="3"></label><label>Trim tepi / ujung <span>mm</span><input id="trim" type="number" min="0" step="0.1" value="0"></label></div>
+        <div class="optimizer-actions"><button id="run-1d" class="button button-primary">Optimasi batang 1D <span>↗</span></button><button id="run-2d" class="button button-outline">Optimasi panel 2D <span>↗</span></button></div>
+        <div id="optimization-result" class="result-area"><span class="result-dot"></span><span>Hasil optimasi akan ditampilkan di area ini. Jalankan setelah data stok dan part tersedia.</span></div>
+        <p class="disclaimer">Hasil merupakan perkiraan susunan potong. Periksa ukuran, orientasi, dan urutan pemotongan sebelum digunakan di workshop.</p>
+      </section>
+      <section class="optimizer-panel" id="rab-panel">
+        <div class="optimizer-head"><div><div class="overline">ANGGARAN</div><h2>RAB proyek</h2><p>Bahan potong diambil dari job tersimpan. Item lain diisi di bawah: kelompok;nama;satuan;jumlah;harga</p></div></div>
+        <div class="optimizer-controls"><label>Proyek RAB<select id="rab-project"><option value="">Pilih proyek</option></select></label></div>
+        <details><summary>Buat daftar potong dari ukuran dinding (mm)</summary><div class="optimizer-controls"><label>Material<select id="wall-material"><option value="">Pilih material</option></select></label><label>Nama dinding<input id="wall-name" maxlength="60" placeholder="Dinding kanan"></label><label>Panjang dinding<input id="wall-length" type="number" min="1" step="0.1" value=""></label><label>Tinggi panel<input id="wall-height" type="number" min="1" step="0.1" value=""></label><label>Lebar efektif lajur<input id="wall-width" type="number" min="1" step="0.1" value="150"></label></div><button id="wall-run" class="button button-outline">Buat daftar potong</button><p id="wall-result" role="status"></p></details>
+        <textarea id="rab-text" rows="10" aria-label="Item RAB" spellcheck="false" style="width:100%;box-sizing:border-box;font:13px monospace"></textarea>
+        <div class="optimizer-actions"><button id="rab-all" class="button button-primary">Hitung semua material</button><button id="rab-run" class="button button-outline">Hitung RAB</button><button id="rab-export" class="button button-outline">Export CSV</button><button id="rab-kw" class="button button-outline">Ekspor ke Keluarga W</button><label class="button button-outline file-button">Import CSV<input id="rab-import" type="file" accept=".csv,text/csv"></label><button id="rab-print" class="button button-outline">Cetak RAB</button></div>
+        <div id="rab-result" class="result-area"></div>
+      </section>
+      <footer><span>UNIVERSAL CUTLIST PRO</span><span>Data tersimpan lokal · Buat backup secara berkala</span></footer>
+    </main>
+  </div>
+  <dialog id="modal" class="entry-dialog"><form id="entry-form"><div class="dialog-heading"><div><div class="overline">DATA WORKSPACE</div><h2 id="form-title">Tambah data</h2></div><button type="button" id="cancel" class="close-button" aria-label="Tutup">×</button></div><div id="form-fields" class="form-fields"></div><div class="dialog-actions"><button type="button" id="cancel-bottom" class="button button-outline">Batal</button><button class="button button-primary" type="submit">Simpan data</button></div></form></dialog>
+  <div id="print-area"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/ui/rab.js"></script>
+</body>
+</html>
