@@ -64,3 +64,8 @@ select,input:not([type=checkbox]):not([type=file]):not([type=search]){min-height
  .rab-doc thead th:nth-child(5){width:66px}
  .rab-doc thead th:nth-child(6){width:72px}
 }
+
+.scenario-bar{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.scenario-bar input{flex:1 1 180px;min-width:0;min-height:44px;border:1px solid #d9ddd4;border-radius:5px;padding:0 10px;background:#fff;color:var(--ink);font-size:12px}
+.rab-extra{width:100%;margin-top:10px}.rab-extra summary{min-height:44px;display:list-item;line-height:44px;font-weight:700;cursor:pointer}.rab-extra table{border-collapse:collapse;width:100%;font-size:11px}.rab-extra th,.rab-extra td{border:1px solid #999;padding:4px;text-align:left;vertical-align:top;overflow-wrap:anywhere}.rab-extra small{display:block;margin:3px 0 6px}.rab-extra th:not(:first-child),.rab-extra td:not(:first-child){white-space:nowrap;width:1%}
+.operator-unit{break-inside:avoid;margin:0 0 6mm}.steps{padding-left:22px;line-height:1.8}.report-table{border-collapse:collapse;width:100%}.report-table th,.report-table td{border:1px solid #999;padding:3px 6px;text-align:left}
+@media print{.operator-unit{break-inside:auto}.operator-unit h3{break-after:avoid}.steps li{break-inside:avoid}}

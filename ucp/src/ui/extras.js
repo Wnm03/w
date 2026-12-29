@@ -55,7 +55,7 @@ $('#csv-import').onchange=async e=>{
 
 // Salin proyek beserta daftar potongnya; job dan kunci sinkron KW tidak ikut.
 export async function copyProject(row){
- const {kwKeys,...rest}=row,copy={...rest,id:newId(),name:`${row.name} (salin)`,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+ const {kwKeys,rabScenarios,...rest}=row,copy={...rest,id:newId(),name:`${row.name} (salin)`,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
  const parts=(await all('parts')).filter(p=>p.projectId===row.id).map(p=>({...p,id:newId(),projectId:copy.id}));
  await putMany({projects:[copy],parts});return parts.length;
 }

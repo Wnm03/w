@@ -11,7 +11,7 @@
 > file tapi lupa `node build.js`), jalankan ulang generatornya, JANGAN diedit
 > tangan — editan manual bakal ketimpa lagi di build berikutnya.
 
-Terakhir digenerate: 2026-12-29T05:40:04.622Z
+Terakhir digenerate: 2026-12-29T08:07:21.883Z
 Total file source: 529 · Total identifier global: 22041
 
 ## 1. Urutan load & ringkasan tiap file

@@ -12,8 +12,8 @@ export async function backup(){const data={format:'UCP-BACKUP',schemaVersion:VER
 // Nilai yang dipakai mesin optimasi harus angka yang masuk akal.
 const size=v=>Number.isSafeInteger(v)&&v>0,optional=v=>v===null||v===undefined||size(v),count=(v,min)=>Number.isSafeInteger(v)&&v>=min;
 const RULES={
- parts:{lengthUm:size,widthUm:optional,quantity:v=>count(v,1)},
- stocks:{lengthUm:size,widthUm:optional,thicknessUm:optional,quantity:v=>count(v,0),cost:v=>v===undefined||Number.isFinite(v)&&v>=0}
+ parts:{lengthUm:size,widthUm:optional,thicknessUm:optional,quantity:v=>count(v,1)},
+ stocks:{lengthUm:size,widthUm:optional,thicknessUm:optional,quantity:v=>count(v,0),reservedQty:v=>v===undefined||count(v,0),cost:v=>v===undefined||Number.isFinite(v)&&v>=0}
 };
 function validateValues(data){
  for(const [store,rules] of Object.entries(RULES))data.stores[store].forEach((row,i)=>{for(const [key,ok] of Object.entries(rules))if(!ok(row[key]))throw new Error(`Nilai ${key} tidak valid pada data ${store} ke-${i+1}`);});
@@ -22,7 +22,7 @@ function validateValues(data){
 const date=v=>typeof v==='string'&&!Number.isNaN(Date.parse(v)),num=v=>Number.isFinite(v)&&v>=0;
 function validatePlans({plans,projects}){
  projects.forEach((p,i)=>{if(p.createdAt!==undefined&&!date(p.createdAt))throw new Error(`Tanggal proyek ke-${i+1} tidak valid`);});
- plans.forEach((p,i)=>{const r=p.result,ok=date(p.createdAt)&&(p.kind==='1d'||p.kind==='2d')&&r&&r.stock&&Array.isArray(p.kind==='1d'?r.bars:r.sheets)&&Array.isArray(r.unplaced)&&r.metrics&&Object.values(r.metrics).every(num)&&(!p.applied||Array.isArray(p.applied.used)&&Array.isArray(p.applied.added)&&p.applied.used.every(u=>num(u?.quantity)));if(!ok)throw new Error(`Data job ke-${i+1} tidak valid`);});
+ plans.forEach((p,i)=>{const r=p.result,ok=date(p.createdAt)&&(p.kind==='1d'||p.kind==='2d')&&r&&r.stock&&Array.isArray(p.kind==='1d'?r.bars:r.sheets)&&Array.isArray(r.unplaced)&&r.metrics&&Object.values(r.metrics).every(num)&&(!p.applied||Array.isArray(p.applied.used)&&Array.isArray(p.applied.added)&&p.applied.used.every(u=>num(u?.quantity)))&&(!p.approved||date(p.approved.at));if(!ok)throw new Error(`Data job ke-${i+1} tidak valid`);});
 }
 function validateBackup(data){
  if(data?.format!=='UCP-BACKUP'||data.schemaVersion!==VERSION||!data.stores||typeof data.stores!=='object')throw new Error('Format backup atau versi schema tidak didukung');
@@ -39,4 +39,4 @@ export async function restore(data){
   try{for(const s of STORES){const os=tx.objectStore(s);os.clear();for(const row of data.stores[s])os.put(row);}}catch(err){tx.abort();reject(err);}});}finally{db.close();}
 }
 // Baca dan tulis stok + hasil dalam satu transaksi: berhasil semua atau tidak sama sekali.
-export async function updateInventory(planId,change){const db=await openDb();try{return await new Promise((resolve,reject)=>{const tx=db.transaction(['stocks','plans'],'readwrite'),stocks=tx.objectStore('stocks'),plans=tx.objectStore('plans');let out,failure;const s=stocks.getAll(),p=plans.get(planId);p.onsuccess=()=>{try{out=change(p.result,s.result);for(const row of out.stocks)stocks.put(row);plans.put(out.plan);}catch(err){failure=err;tx.abort();}};tx.oncomplete=()=>resolve(out);tx.onabort=()=>reject(failure||tx.error||new Error('Perubahan stok dibatalkan'));});}finally{db.close();}}
+export async function updateInventory(planId,change){const db=await openDb();try{return await new Promise((resolve,reject)=>{const tx=db.transaction(['stocks','plans','parts'],'readwrite'),stocks=tx.objectStore('stocks'),plans=tx.objectStore('plans');let out,failure;const s=stocks.getAll(),p=plans.getAll(),parts=tx.objectStore('parts').getAll();parts.onsuccess=()=>{try{out=change(p.result.find(x=>x.id===planId),s.result,p.result,parts.result);for(const row of out.stocks)stocks.put(row);for(const gone of out.removed||[])stocks.delete(gone);plans.put(out.plan);}catch(err){failure=err;tx.abort();}};tx.oncomplete=()=>{mark(true);resolve(out);};tx.onabort=()=>reject(failure||tx.error||new Error('Perubahan stok dibatalkan'));});}finally{db.close();}}

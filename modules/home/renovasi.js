@@ -539,6 +539,8 @@ used.add(it);
 const changed=Number(it.harga)!==d.harga||String(it.ukuran||'')!==d.ukuran||norm(it.name)!==norm(d.name);
 (!changed?plan.same:paid(it)?plan.locked:plan.update).push({it,d});
 }
+// Item baru yang namanya sama dengan item KW yang tidak cocok: kemungkinan ganda, hanya diperingatkan.
+plan.dup=plan.add.filter(d=>items.some(x=>!used.has(x)&&norm(x.name)===norm(d.name)));
 const mine=new Set(data.map(d=>project(d.key)));
 plan.orphan=items.filter(x=>x.ucpKey&&mine.has(project(x.ucpKey))&&!keys.has(x.ucpKey));
 plan.other=items.filter(x=>x.ucpKey&&!mine.has(project(x.ucpKey))).length;
@@ -553,6 +555,7 @@ if(!plan.add.length&&!plan.update.length&&!link&&!plan.locked.length&&!plan.orph
 const list=(title,a,f)=>a.length?`\n\n${title} (${a.length}):\n${a.slice(0,6).map(f).join('\n')}${a.length>6?'\n…':''}`:'';
 const text=`Sinkron UCP ke ${p.name}: ${plan.add.length} baru, ${plan.update.length} diperbarui, ${plan.same.length} sama.\nTotal di file: ${fmtFull(data.reduce((s,d)=>s+d.harga,0))}`
 +list('Baru',plan.add,d=>`${d.name}: ${fmtFull(d.harga)}`)
++list('Mungkin ganda (nama sudah ada di KW, cek sebelum Terapkan)',plan.dup,d=>d.name)
 +list('Diperbarui',plan.update,x=>`${x.d.name}: ${fmtFull(x.it.harga)} → ${fmtFull(x.d.harga)}`)
 +list('Sudah dibayar, TIDAK diubah',plan.locked,x=>`${x.it.name}: di KW ${fmtFull(x.it.harga)}, di UCP ${fmtFull(x.d.harga)}`)
 +list('Tidak ada lagi di UCP, TIDAK dihapus',plan.orphan,x=>x.name)

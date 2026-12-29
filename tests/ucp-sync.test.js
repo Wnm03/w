@@ -29,3 +29,10 @@ test('UCP dibundel: berkas precache UCP lengkap dan service worker KW melewati u
   assert.deepStrictEqual(assets.filter(a=>!fs.existsSync(path.join(root,'ucp',a))),[]);
   assert.match(fs.readFileSync(path.join(root,'sw.js'),'utf8'),/ucp\(\\\/\|\$\)/);
 });
+
+test('UCP sync: nama sama yang tidak cocok diberi peringatan ganda, tanpa mengubah item lama',()=>{
+  const items=[{name:'WPC',harga:90,ukuran:'manual'}];
+  const r=plan([row('p~a',120)],items);
+  assert.deepStrictEqual([r.add.length,r.dup.length,r.update.length],[1,1,0]);
+  assert.deepStrictEqual(items,[{name:'WPC',harga:90,ukuran:'manual'}]);
+});

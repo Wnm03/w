@@ -8,3 +8,5 @@ export function mmToUmNonNegative(mm){if(!Number.isFinite(mm)||mm<0)throw new Ra
 export const UNIT_UM={mm:1000,cm:10000,in:25400,ft:304800};
 // Ubah ukuran form ke mm; ketikan asli dan satuannya disimpan di `input`.
 export function fromUnit(d){const u=d.sizeUnit||'mm';if(!Object.hasOwn(UNIT_UM,u))throw new RangeError('Satuan tidak dikenal');const out={...d},input={unit:u};for(const k of ['lengthMm','widthMm','thicknessMm','notchLengthMm','notchWidthMm'])if(d[k]){input[k]=String(d[k]);out[k]=Number(d[k])*UNIT_UM[u]/1000;}return [out,u==='mm'?{}:{input}];}
+// "1.220" di form bisa berarti 1,22 atau 1220, jadi ditolak. Nilai lama yang tidak diubah tetap diterima.
+export function assertPlain(fields){for(const f of fields){if(!f||f.value===f.defaultValue&&f.value!=='')continue;const v=String(f.value).trim();if(/^[1-9]\d{0,2}\.\d{3}$/.test(v))throw new Error(`"${v}" membingungkan: tulis ${v.replace('.','')} bila ribuan, atau ${Number(v)} bila desimal`);}}
