@@ -3469,17 +3469,7 @@ body:is([data-theme="tile"],[data-theme="oled"],[data-theme="ringan"]) #page-sho
 body:is([data-theme="tile"],[data-theme="oled"],[data-theme="ringan"]) :is(#kasirKategoriChips,.kasir-tile,#kasirFloatbar){box-shadow:none!important;animation:none!important;backdrop-filter:none!important}
 body:is([data-theme="tile"],[data-theme="oled"],[data-theme="ringan"]) :is(.btn-primary,.btn-primary *,.segmented-control .chip-btn.active,.segmented-control .chip-btn.active *){color:#000!important}
 
-/* Mode Ringan: satu kolom,monospasi,baris tabel{font-family:ui-monospace,"Roboto Mono",Menlo,Consolas,monospace}
-
-
-
-
-
-
-
-
-
-
+/* Mode Ringan: tanpa animasi/bayangan, teks hitam di atas aksen */
 body:is([data-theme="tile"],[data-theme="oled"],[data-theme="ringan"]){font-variant-emoji:text}
 body:is([data-theme="tile"],[data-theme="oled"],[data-theme="ringan"]) :is(.u-flex,.type-toggle,.chip,.acc-chip,.cni-subtab,.pjk-subtab,.cn-tab,#pcBoardModeChips,#shopPeriodeChips,#shopRevenueModeToggle,#lapPeriodeChips,#aaRiskChips){box-shadow:none!important;animation:none!important}
 body:is([data-theme="tile"],[data-theme="oled"],[data-theme="ringan"]) :is(.modal-overlay,.modal,.calc-modal,.filter-scroll){box-shadow:none!important;animation:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
@@ -3487,6 +3477,4 @@ body:is([data-theme="tile"],[data-theme="oled"],[data-theme="ringan"]) .calc-key
 body:is([data-theme="tile"],[data-theme="oled"],[data-theme="ringan"]) :is([id$="Modal"],[id$="Modal"] *,.overlay,[class*="-overlay"]){animation:none!important;box-shadow:none!important}
 body:is([data-theme="tile"],[data-theme="oled"],[data-theme="ringan"]) :is(.overlay,.calc-overlay,[id$="Modal"]){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 body:is([data-theme="tile"],[data-theme="oled"],[data-theme="ringan"]) :is(#tkDayModeJamBtn,#whTabAbsensiBtn,#refTabSyukurBtn,#tkDayModal .chip-btn.active,#tkDayModal .btn-primary){color:#000!important}
-/* tab Aset: turun baris bila tidak muat, supaya semua terlihat */
-html body #page-aset#page-aset > .cn-tabs.cn-tabs{flex-wrap:wrap;overflow-x:visible;-webkit-mask-image:none;mask-image:none}
-html body #page-aset#page-aset > .cn-tabs.cn-tabs > .cn-tab{flex:1 1 auto}
+.amt-wrap>input{min-width:0;flex:1 1 auto}

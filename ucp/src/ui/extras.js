@@ -5,13 +5,25 @@ const $=s=>document.querySelector(s),FIELDS=['kerf','trim','min-remnant'],DEFAUL
 const read=key=>{try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return null;}};
 const note=message=>document.dispatchEvent(new CustomEvent('ucp-note',{detail:message}));
 
+// Input number menyimpan "100,5" sebagai 1005 di sebagian HP; pakai teks dan koma jadi titik.
+export function decimalFields(root){
+ for(const el of root.querySelectorAll('input[type=number]')){
+  const step=el.getAttribute('step'),min=el.getAttribute('min'),max=el.getAttribute('max');
+  el.type='text';el.inputMode=step==='1'?'numeric':'decimal';
+  const check=()=>{const v=el.value.trim(),n=Number(v);el.setCustomValidity(v===''?'':!/^-?(\d+(\.\d*)?|\.\d+)$/.test(v)?'Isi dengan angka, contoh 100,5':min!==null&&n<Number(min)?`Nilai minimal ${min.replace('.',',')}`:max!==null&&n>Number(max)?`Nilai maksimal ${max.replace('.',',')}`:step==='1'&&!Number.isInteger(n)?'Harus bilangan bulat':'');};
+  el.addEventListener('input',()=>{if(el.value.includes(',')){const at=el.selectionStart;el.value=el.value.replace(/,/g,'.');el.setSelectionRange(at,at);}check();});
+  check();
+ }
+}
+decimalFields(document);
+
 // Kerf, trim, dan sisa minimum: tersimpan per proyek; "Semua part" memakai setelan perangkat.
 async function loadCut(projectId){
  const project=projectId&&(await all('projects')).find(p=>p.id===projectId),saved=project?.cut||read('ucp-cut')||{};
  for(const f of FIELDS){const v=saved[f];$('#'+f).value=v!==undefined&&v!==''&&Number(v)>=0?v:DEFAULT[f];}
 }
 async function saveCut(){
- const cut=Object.fromEntries(FIELDS.map(f=>[f,$('#'+f).value])),projectId=$('#project-select').value;
+ const cut=Object.fromEntries(FIELDS.map(f=>{const el=$('#'+f);if(el.value.trim()===''){el.value=DEFAULT[f];el.setCustomValidity('');}return [f,el.value];})),projectId=$('#project-select').value;
  if(!projectId){localStorage.setItem('ucp-cut',JSON.stringify(cut));return;}
  const project=(await all('projects')).find(p=>p.id===projectId);if(project)await put('projects',{...project,cut});
 }

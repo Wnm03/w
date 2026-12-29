@@ -2,7 +2,8 @@ import {all,put,remove} from '../storage/db.js';
 import {id as newId,makePart} from '../domain/models.js';
 import {mmToUmNonNegative} from '../domain/units.js';
 import {DEFAULT_TEXT,parseRab,cutLines,computeRab,toCsv,toKwCsv,kwRows,applyRules,wallStrips} from '../domain/rab.js';
-const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),rp=n=>`Rp ${Math.round(n).toLocaleString('id-ID')}`;
+import {layoutHtml,linearHtml} from './layout.js';
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),rp=n=>`Rp ${n.toLocaleString('id-ID',{maximumFractionDigits:2})}`;
 const box=$('#rab-result'),text=$('#rab-text'),select=$('#rab-project');
 let last=null;
 // Kotak keluar untuk Keluarga W (hanya terbaca bila satu domain). RAB belum lengkap tidak dikirim.
@@ -25,7 +26,7 @@ async function build(){
  const groups=[['potong','Bahan potong'],['rumus','Bahan pendukung (rumus)'],['bahan','Bahan lain'],['jasa','Jasa'],['lain','Lain-lain']],q=n=>n.toLocaleString('id-ID');
  let no=0;
  const body=groups.map(([g,title])=>{const rows=rab.rows.filter(r=>r.group===g&&r.qty);return rows.length?`<tr><th colspan="6">${title}</th></tr>${rows.map(r=>`<tr><td>${++no}</td><td>${esc(r.name)}</td><td>${q(r.qty)}</td><td>${esc(r.unit)}</td><td>${rp(r.price)}</td><td>${rp(r.total)}</td></tr>`).join('')}<tr><td colspan="5">Subtotal ${title.toLowerCase()}</td><td>${rp(rows.reduce((n,r)=>n+r.total,0))}</td></tr>`:'';}).join('');
- const extra=[['Jasa (persentase)',rab.bahan*input.set.jasa/100],['Alokasi',rab.alokasi],['Profit',rab.profit]].filter(x=>x[1]).map(([n,v])=>`<tr><td colspan="5">${n}</td><td>${rp(v)}</td></tr>`).join('');
+ const extra=[['Jasa (persentase)',Math.round(rab.bahan*input.set.jasa/100)],['Alokasi',rab.alokasi],['Profit',rab.profit]].filter(x=>x[1]).map(([n,v])=>`<tr><td colspan="5">${n}</td><td>${rp(v)}</td></tr>`).join('');
  box.innerHTML=`<div class="rab-doc">${warnings.map(w=>`<p><strong>Periksa:</strong> ${esc(w)}</p>`).join('')}<div class="rab-scroll"><table><thead><tr><th>No</th><th>Uraian</th><th>Jml</th><th>Sat.</th><th>Harga</th><th>Jumlah</th></tr></thead><tbody>${body}${extra}<tr class="rab-total"><td colspan="5">TOTAL${warnings.length?' (belum lengkap)':''}</td><td>${rp(rab.total)}</td></tr></tbody></table></div></div>`;
 }
 const run=fn=>async e=>{try{await fn(e);}catch(err){last=null;box.textContent=err.message;}};
@@ -54,17 +55,18 @@ $('#wall-run').onclick=async()=>{const out=$('#wall-result');try{
 }catch(err){out.textContent=err.message;}};
 $('#rab-all').onclick=run(async()=>{
  const projectId=select.value;if(!projectId)throw new Error('Pilih proyek dulu.');
- const [parts,stocks,materials,projects]=await Promise.all(['parts','stocks','materials','projects'].map(all)),mine=parts.filter(p=>p.projectId===projectId),skipped=[];
+ const [parts,stocks,materials,projects]=await Promise.all(['parts','stocks','materials','projects'].map(all)),mine=parts.filter(p=>p.projectId===projectId),skipped=[],drawings=[];
  const kerf=mmToUmNonNegative(Number($('#kerf').value||0)),trim=mmToUmNonNegative(Number($('#trim').value||0));let done=0;
  for(const key of new Set(mine.map(p=>`${p.materialId}|${p.widthUm?'2d':'1d'}`))){
   const [mid,kind]=key.split('|'),material=materials.find(m=>m.id===mid)?.name||'?',pool=stocks.filter(s=>s.materialId===mid&&s.quantity>0&&Boolean(s.widthUm)===(kind==='2d'));
   if(!pool.length){skipped.push(material);continue;}
   box.textContent=`Menghitung ${material}…`;
-  const result=await work(kind==='1d'?'linear-1d':'panel-2d',{stocks:pool,parts:mine.filter(p=>p.materialId===mid&&Boolean(p.widthUm)===(kind==='2d')),kerf,trim});
+  const result=await work(kind==='1d'?'linear-1d':'panel-2d',{stocks:pool,parts:mine.filter(p=>p.materialId===mid&&Boolean(p.widthUm)===(kind==='2d')),roll:materials.find(m=>m.id===mid)?.shape==='roll',kerf:materials.find(m=>m.id===mid)?.kerfUm??kerf,trim:materials.find(m=>m.id===mid)?.trimUm??trim});
   if(!result.stock)throw new Error(`${material}: ${result.errors?.join('; ')||'gagal dihitung'}`);
   const project=projects.find(p=>p.id===projectId);
   await put('plans',{id:newId(),name:`${project.name} - ${material}`,kind,createdAt:new Date().toISOString(),projectId,projectName:project.name,materialName:material,stockName:pool.map(s=>s.name).join(', '),result});done++;
+  drawings.push(`<section class="rab-drawing"><h3>${esc(material)} · ${kind==='1d'?'batang':'panel'}</h3>${kind==='1d'?linearHtml(result):layoutHtml(result)}</section>`);
  }
- await build();box.querySelector('.rab-doc').insertAdjacentHTML('afterbegin',`<p>${done} material dihitung dan disimpan.${skipped.length?' Tanpa stok: '+esc(skipped.join(', ')):''}</p>`);
+ await build();box.insertAdjacentHTML('beforeend',drawings.join(''));box.querySelector('.rab-doc').insertAdjacentHTML('afterbegin',`<p>${done} material dihitung dan disimpan.${skipped.length?' Tanpa stok: '+esc(skipped.join(', ')):''}</p>`);
 });
 function work(engine,input){return new Promise((resolve,reject)=>{const w=new Worker(new URL('../workers/optimizer.worker.js',import.meta.url),{type:'module'}),t=setTimeout(()=>{w.terminate();reject(new Error('Waktu optimasi habis.'));},20000);w.onmessage=e=>{clearTimeout(t);w.terminate();resolve(e.data);};w.onerror=e=>{clearTimeout(t);w.terminate();reject(new Error(e.message));};w.postMessage({requestId:newId(),engine,input});});}

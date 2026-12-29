@@ -2,17 +2,21 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const mm=um=>new Intl.NumberFormat('id-ID',{maximumFractionDigits:2}).format(um/1000);
 const size=(w,h)=>`${mm(w)} × ${mm(h)} mm`;
 const MAX_SHEETS=50;
+// Sisa batang sama dengan stok: potongan terakhir juga memakan satu kerf.
+export const barLeft=(L,used,trim=0,kerf=0)=>Math.max(0,L-trim-used-kerf);
+// Label L diletakkan di persegi terbesarnya, bukan di sudut yang terpotong.
+const main=p=>p.rects?p.rects.reduce((a,b)=>b[2]*b[3]>a[2]*a[3]?b:a):[p.x,p.y,p.width,p.height],cx=p=>main(p)[0]+main(p)[2]/2,cy=p=>main(p)[1]+main(p)[3]/2;
 
 // Gambar berskala per lembar. Area berwarna latar = sisa (termasuk kerf dan trim).
 export function layoutHtml({sheets=[],unplaced=[],stock},max=MAX_SHEETS){
  // Koordinat SVG dalam mm: browser membatasi font-size, jadi angka µm tidak bisa dipakai.
  const u=v=>v/1000;
  const drawn=sheets.slice(0,max).map((sheet,n)=>{
-  const {width:W,height:H}=sheet.stock||stock,font=Math.min(W,H)/18000;
-  const used=sheet.placements.reduce((t,p)=>t+p.width*p.height,0);
-  const rects=sheet.placements.map((p,i)=>`<g><title>${i+1}. ${esc(p.name)}</title><rect class="cut-part" x="${u(p.x)}" y="${u(p.y)}" width="${u(p.width)}" height="${u(p.height)}"/>${u(Math.min(p.width,p.height))>=font*1.2?`<text class="cut-no" x="${u(p.x+p.width/2)}" y="${u(p.y+p.height/2)}" font-size="${font}">${i+1}</text>`:''}${u(p.width)>=font*4&&u(p.height)>=font*3?`<text class="cut-no" x="${u(p.x+p.width/2)}" y="${u(p.y+p.height/2)+font}" font-size="${font*.6}">${mm(p.width)} × ${mm(p.height)}</text>`:''}</g>`).join('');
-  const list=sheet.placements.map(p=>`<li>${esc(p.name)}: ${size(p.width,p.height)}${p.rotated?' (diputar)':''}</li>`).join('');
-  return `<figure class="cut-sheet"><figcaption>Lembar ${n+1}${sheet.stockName?' · '+esc(sheet.stockName):''}, ${size(W,H)}, sisa ${Math.round(100-used/(W*H)*100)}%</figcaption><svg viewBox="0 0 ${u(W)} ${u(H)}" role="img" aria-label="Layout lembar ${n+1}"><rect class="cut-stock" width="${u(W)}" height="${u(H)}"/>${rects}</svg><ol>${list}</ol></figure>`;
+  const {width:W,height:full}=sheet.stock||stock,H=sheet.usedUm||full,font=Math.min(W,H)/18000;
+  const used=sheet.placements.reduce((t,p)=>t+(p.area??p.width*p.height),0);
+  const rects=sheet.placements.map((p,i)=>`<g><title>${i+1}. ${esc(p.name)}</title>${p.points?`<polygon class="cut-part" points="${p.points.map(q=>q.map(u)).join(' ')}"/>`:p.circle?`<circle class="cut-part" cx="${u(cx(p))}" cy="${u(cy(p))}" r="${u(p.width/2)}"/>`:`<rect class="cut-part" x="${u(p.x)}" y="${u(p.y)}" width="${u(p.width)}" height="${u(p.height)}"/>`}${u(Math.min(p.width,p.height))>=font*1.2?`<text class="cut-no" x="${u(cx(p))}" y="${u(cy(p))}" font-size="${font}">${i+1}</text>`:''}${!(p.rects&&!p.rects[0][2])&&u(p.width)>=font*4&&u(p.height)>=font*3?`<text class="cut-no" x="${u(cx(p))}" y="${u(cy(p))+font}" font-size="${font*.6}">${p.circle?`Ø ${mm(p.width)}`:`${mm(p.width)} × ${mm(p.height)}`}</text>`:''}</g>`).join('');
+  const list=sheet.placements.map(p=>`<li>${esc(p.name)}: ${p.circle?`Ø ${mm(p.width)} mm`:size(p.width,p.height)}${p.rotated?' (diputar)':''}</li>`).join('');
+  return `<figure class="cut-sheet"><figcaption>Lembar ${n+1}${sheet.stockName?' · '+esc(sheet.stockName):''}, ${sheet.usedUm?`terpakai ${mm(H)} dari ${mm(full)} mm panjang, `:''}${size(W,H)}, sisa ${Math.round(100-used/(W*H)*100)}%</figcaption><svg viewBox="0 0 ${u(W)} ${u(H)}" role="img" aria-label="Layout lembar ${n+1}"><rect class="cut-stock" width="${u(W)}" height="${u(H)}"/>${rects}</svg><ol>${list}</ol></figure>`;
  }).join('');
  const hidden=sheets.length>max?`<p>Hanya ${max} dari ${sheets.length} lembar yang digambar.</p>`:'';
  const missing=unplacedHtml(unplaced,u=>size(u.width,u.height));
@@ -28,12 +32,14 @@ function unplacedHtml(unplaced,dim){
 // Satu gambar berskala per batang; trim digambar di awal batang.
 export function linearHtml({bars=[],unplaced=[],stock},max=MAX_SHEETS){
  const {trim,kerf}=stock,u=v=>v/1000;
- const drawn=bars.slice(0,max).map((bar,n)=>{
+ // Batang dengan susunan sama digambar sekali.
+ const groups=[];bars.forEach((bar,i)=>{const key=JSON.stringify([bar.stockName,bar.stock?.length,bar.items.map(p=>[p.name,p.lengthUm])]),last=groups.at(-1);if(max!==Infinity&&last&&last.key===key)last.to=i+1;else groups.push({key,bar,from:i+1,to:i+1});});
+ const drawn=groups.slice(0,max).map(({bar,from,to})=>{
   let x=trim;const L=bar.stock?.length??stock.length;
   const rects=bar.items.map((p,i)=>{if(i)x+=kerf;const at=x;x+=p.lengthUm;return `<rect class="cut-part" x="${u(at)}" y="0" width="${u(p.lengthUm)}" height="${u(L)/14}"><title>${i+1}. ${esc(p.name)}</title></rect>${u(p.lengthUm)>=u(L)/10?`<text class="cut-no" x="${u(at+p.lengthUm/2)}" y="${u(L)/22}" font-size="${u(L)/36}">${mm(p.lengthUm)}</text>`:u(p.lengthUm)>=u(L)/40?`<text class="cut-no" x="${u(at+p.lengthUm/2)}" y="${u(L)/22}" font-size="${u(L)/48}">${i+1}</text>`:''}`;}).join('');
   const list=bar.items.map(p=>`<li>${esc(p.name)}: ${mm(p.lengthUm)} mm</li>`).join('');
-  return `<figure class="cut-sheet cut-bar"><figcaption>Batang ${n+1}${bar.stockName?' · '+esc(bar.stockName):''}, ${mm(L)} mm, sisa ${mm(L-trim-bar.usedUm)} mm</figcaption><svg viewBox="0 0 ${u(L)} ${u(L)/14}" role="img" aria-label="Potongan batang ${n+1}"><rect class="cut-stock" width="${u(L)}" height="${u(L)/14}"/>${rects}</svg><ol>${list}</ol></figure>`;
+  return `<figure class="cut-sheet cut-bar"><figcaption>Batang ${from}${to>from?`–${to} (${to-from+1}×)`:''}${bar.stockName?' · '+esc(bar.stockName):''}, ${mm(L)} mm, sisa ${mm(barLeft(L,bar.usedUm,trim,kerf))} mm</figcaption><svg viewBox="0 0 ${u(L)} ${u(L)/14}" role="img" aria-label="Potongan batang ${from}"><rect class="cut-stock" width="${u(L)}" height="${u(L)/14}"/>${rects}</svg><ol>${list}</ol></figure>`;
  }).join('');
- const hidden=bars.length>max?`<p>Hanya ${max} dari ${bars.length} batang yang digambar.</p>`:'';
+ const hidden=groups.length>max?`<p>Hanya ${max} dari ${groups.length} susunan yang digambar.</p>`:'';
  return unplacedHtml(unplaced,p=>`${mm(p.lengthUm)} mm`)+drawn+hidden;
 }

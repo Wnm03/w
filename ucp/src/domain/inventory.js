@@ -4,8 +4,8 @@ const units=r=>r.bars||r.sheets||[];
 function measure(result,u){
  const {trim=0,kerf=0}=result.stock;
  if(u.items){const L=u.stock.length,free=Math.max(0,L-trim-u.usedUm-kerf),used=u.items.reduce((n,i)=>n+i.lengthUm,0);return {total:L,used,kerf:L-trim-used-free,free:free?[{lengthUm:free,widthUm:null}]:[]};}
- const {width:W,height:H}=u.stock,used=u.placements.reduce((n,p)=>n+p.width*p.height,0),rects=u.offcuts||[],freeArea=rects.reduce((n,f)=>n+f.w*f.h,0);
- return {total:W*H,used,kerf:u.offcuts?(W-2*trim)*(H-2*trim)-used-freeArea:0,free:rects.map(f=>({lengthUm:f.h,widthUm:f.w}))};
+ const {width:W,height:H}=u.stock,used=u.placements.reduce((n,p)=>n+(p.area??p.width*p.height),0),rects=u.offcuts||[],freeArea=rects.reduce((n,f)=>n+f.w*f.h,0);
+ return {total:W*H,used,kerf:u.offcuts&&!u.strip?(W-2*trim)*(H-2*trim)-used-freeArea:0,free:rects.map(f=>({lengthUm:f.h,widthUm:f.w}))};
 }
 const usable=(f,min)=>f.lengthUm>=min&&(f.widthUm===null||f.widthUm>=min);
 const area=f=>f.lengthUm*(f.widthUm??1);

@@ -51,9 +51,9 @@ export function wallStrips(length,width){
 }
 export function computeRab(lines,{set,items}){
  const cut=lines.map(l=>({...l,qty:l.qty+Math.ceil(l.qty*set.cadangan/100-1e-9)}));
- const rows=[...cut,...items].map(r=>({...r,total:r.qty*r.price}));
+ const rows=[...cut,...items].map(r=>({...r,total:Math.round(r.qty*r.price)}));
  const sum=g=>rows.filter(r=>g.includes(r.group)).reduce((n,r)=>n+r.total,0);
- const bahan=sum(['potong','bahan','rumus']),jasa=sum(['jasa'])+bahan*set.jasa/100,alokasi=bahan*set.alokasi/100,profit=(bahan+jasa)*set.profit/100,lain=sum(['lain']);
+ const bahan=sum(['potong','bahan','rumus']),jasa=sum(['jasa'])+Math.round(bahan*set.jasa/100),alokasi=Math.round(bahan*set.alokasi/100),profit=Math.round((bahan+jasa)*set.profit/100),lain=sum(['lain']);
  return {rows,bahan,jasa,alokasi,profit,lain,total:bahan+jasa+alokasi+profit+lain};
 }
 const cell=v=>{const s=String(v??'').replace(/[;\r\n]+/g,' ');return /^[=+\-@]/.test(s)?`'${s}`:s;};
