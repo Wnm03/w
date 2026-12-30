@@ -112,20 +112,20 @@ function restarts(kind,{stocks,parts,kerf,kerfX,kerfY,trim,roll},best){
 }
 function nest(kind,{stocks,parts,kerf=0,kerfX,kerfY,trim=0,roll=false}){
  const bar=kind==='1d',len=p=>bar?p.lengthUm:p.widthUm*p.lengthUm,size=s=>bar?s.lengthUm:s.widthUm*s.lengthUm;
- const one=(s,list,alt)=>{
+ const one=(s,list,alt,turn)=>{
   if(!bar&&(s.widthUm<=2*trim||s.lengthUm<=2*trim)||bar&&s.lengthUm<=trim)return null;
   if(alt&&bar){const unit=fullestBar(s.lengthUm,list,kerf,trim);if(!unit)return null;const used=unit.items.reduce((n,i)=>n+i.lengthUm,0);return {s,unit,items:unit.items,used,fill:used/size(s)};}
-  const r=bar?optimize1D({stockLengthUm:s.lengthUm,parts:list,kerfUm:kerf,endTrimUm:trim,maxStock:1}):optimizePanel2D({stockWidth:s.widthUm,stockHeight:s.lengthUm,parts:list,kerf,kerfX,kerfY,trim,maxStock:1,roll,extra:alt});
+  const r=bar?optimize1D({stockLengthUm:s.lengthUm,parts:list,kerfUm:kerf,endTrimUm:trim,maxStock:1}):optimizePanel2D({stockWidth:s.widthUm,stockHeight:s.lengthUm,parts:list,kerf,kerfX,kerfY,trim,maxStock:1,roll,extra:alt,turn});
   if(r.status==='ERROR')throw new Error(r.errors.join('; '));
   const unit=(bar?r.bars:r.sheets)[0];if(!unit)return null;
   const items=bar?unit.items:unit.placements,used=items.reduce((n,i)=>n+(bar?i.lengthUm:i.area??i.width*i.height),0);
   return {s,unit,items,used,fill:used/size(s)};
  };
- const run=(pool,alt)=>{
+ const run=(pool,alt,turn)=>{
   const left=new Map(parts.map(p=>[p.id,p.quantity])),have=pool.map(s=>s.quantity),units=[];
   for(;;){
    const list=parts.filter(p=>left.get(p.id)>0).map(p=>({...p,quantity:left.get(p.id)}));if(!list.length)break;
-   let best,at;pool.forEach((s,i)=>{if(!have[i])return;const c=one(s,list,alt);if(c&&(!best||(!!s.remnant>!!best.s.remnant)||(!!s.remnant===!!best.s.remnant&&(c.fill>best.fill||c.fill===best.fill&&size(s)<size(best.s))))){best=c;at=i;}});
+   let best,at;pool.forEach((s,i)=>{if(!have[i])return;const c=one(s,list,alt,turn);if(c&&(!best||(!!s.remnant>!!best.s.remnant)||(!!s.remnant===!!best.s.remnant&&(c.fill>best.fill||c.fill===best.fill&&size(s)<size(best.s))))){best=c;at=i;}});
    if(!best)break;
    have[at]--;for(const i of best.items)left.set(i.partId,left.get(i.partId)-1);
    const s=best.s;units.push({...best.unit,id:`${bar?'bar':'sheet'}-${units.length+1}`,stockId:s.id,stockName:s.name,cost:s.cost||0,...(s.variantId&&{variantId:s.variantId}),...(s.thicknessUm&&{thicknessUm:s.thicknessUm}),stock:bar?{length:s.lengthUm}:{width:s.widthUm,height:s.lengthUm,trim}});
@@ -139,7 +139,11 @@ function nest(kind,{stocks,parts,kerf=0,kerfX,kerfY,trim=0,roll=false}){
  // Hasil cara lama didahulukan bila sama baik.
  const count=parts.reduce((n,p)=>n+p.quantity,0),alt=bar?count<=600:count<=150&&!roll&&!parts.some(p=>p.shape);
  const options=[...pools.map(p=>run(p)),...(alt?pools.map(p=>run(p,true)):[])];
- const best=options.sort((a,b)=>b.used-a.used||a.fresh-b.fresh||b.reuse-a.reuse||a.area-b.area||a.units.length-b.units.length)[0];
+ const rank=(a,b)=>b.used-a.used||a.fresh-b.fresh||b.reuse-a.reuse||a.area-b.area||a.units.length-b.units.length;
+ let best=options.sort(rank)[0];
+ // Lembar baru selalu dimulai dengan part tegak, jadi arah lain dicoba juga. Seri = hasil lama dipakai.
+ if(!bar&&!roll&&count<=400&&(best.units.length>1||[...best.left.values()].some(n=>n>0))&&parts.some(p=>!p.grain&&p.allowRotate)&&!parts.some(p=>p.shape))
+  best=[best,...['all','wide','tall'].flatMap(turn=>pools.map(p=>run(p,false,turn)))].sort(rank)[0];
  const fits=p=>stocks.some(s=>one(s,[{...p,quantity:1}]));
  const unplaced=[];for(const p of parts){const n=best.left.get(p.id);if(!n)continue;const reason=fits(p)?'stock':'oversize';for(let i=0;i<n;i++)unplaced.push(bar?{partId:p.id,name:p.name,lengthUm:p.lengthUm,reason}:{partId:p.id,name:p.name,width:p.widthUm,height:p.lengthUm,reason});}
  const fewer=restarts(kind,{stocks,parts,kerf,kerfX,kerfY,trim,roll},best);if(fewer){best.units=fewer;best.left=new Map();best.area=fewer.length*(bar?stocks[0].lengthUm:stocks[0].widthUm*stocks[0].lengthUm);}

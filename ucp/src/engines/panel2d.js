@@ -24,10 +24,12 @@ export function optimizePanel2D(input){
  }
  return best;
 }
-export function pack({stockWidth,stockHeight,parts,kerf=0,kerfX=kerf,kerfY=kerf,trim=0,maxStock},sort=SORTS[0],vertical=false,tight=false){
+export function pack({stockWidth,stockHeight,parts,kerf=0,kerfX=kerf,kerfY=kerf,trim=0,maxStock,turn},sort=SORTS[0],vertical=false,tight=false){
  if(maxStock!==undefined&&(!Number.isSafeInteger(maxStock)||maxStock<1))throw new Error('Jumlah stok tidak valid');
  const W=stockWidth-2*trim,H=stockHeight-2*trim;if(W<=0||H<=0)throw new Error('Area efektif stok tidak valid');
  const items=[];for(const p of parts)for(let i=0;i<p.quantity;i++)items.push({partId:p.id,name:p.name,w:p.grain==='width'?p.lengthUm:p.widthUm,h:p.grain==='width'?p.widthUm:p.lengthUm,rotate:!p.grain&&p.allowRotate,flip:p.grain==='width'});
+ // turn = arah yang dicoba lebih dulu untuk part yang boleh diputar: 'all' dibalik, 'wide' rebah, 'tall' tegak.
+ if(turn)for(const p of items)if(p.rotate&&(turn==='all'||(turn==='wide'?p.h>p.w:p.w>p.h))){[p.w,p.h]=[p.h,p.w];p.flip=!p.flip;}
  items.sort(sort);const sheets=[],unplaced=[];
  const split=(free,x,y,w,h,fw,fh)=>{const v=typeof vertical==='boolean'?vertical:(fw-w<fh-h)===(vertical==='short');if(fw-w-kerfX>0)free.push({x:x+w+kerfX,y,w:fw-w-kerfX,h:v?fh:h});if(fh-h-kerfY>0)free.push({x,y:y+h+kerfY,w:v?w:fw,h:fh-h-kerfY});};
  for(const p of items){let pick=null;
