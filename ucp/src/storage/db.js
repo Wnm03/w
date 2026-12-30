@@ -17,7 +17,7 @@ export async function backup(){const data={format:'UCP-BACKUP',schemaVersion:VER
 // Nilai yang dipakai mesin optimasi harus angka yang masuk akal.
 const size=v=>Number.isSafeInteger(v)&&v>0,optional=v=>v===null||v===undefined||size(v),count=(v,min)=>Number.isSafeInteger(v)&&v>=min;
 const RULES={
- parts:{lengthUm:size,widthUm:optional,thicknessUm:optional,quantity:v=>count(v,1)},
+ parts:{lengthUm:size,widthUm:optional,thicknessUm:optional,quantity:v=>count(v,1),edgeL:v=>v===undefined||[1,2].includes(v),edgeW:v=>v===undefined||[1,2].includes(v)},
  stocks:{lengthUm:size,widthUm:optional,thicknessUm:optional,quantity:v=>count(v,0),reservedQty:v=>v===undefined||count(v,0),cost:v=>v===undefined||Number.isFinite(v)&&v>=0}
 };
 function validateValues(data){
