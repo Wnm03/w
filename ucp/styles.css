@@ -69,3 +69,35 @@ select,input:not([type=checkbox]):not([type=file]):not([type=search]){min-height
 .rab-extra{width:100%;margin-top:10px}.rab-extra summary{min-height:44px;display:list-item;line-height:44px;font-weight:700;cursor:pointer}.rab-extra table{border-collapse:collapse;width:100%;font-size:11px}.rab-extra th,.rab-extra td{border:1px solid #999;padding:4px;text-align:left;vertical-align:top;overflow-wrap:anywhere}.rab-extra small{display:block;margin:3px 0 6px}.rab-extra th:not(:first-child),.rab-extra td:not(:first-child){white-space:nowrap;width:1%}
 .operator-unit{break-inside:avoid;margin:0 0 6mm}.steps{padding-left:22px;line-height:1.8}.report-table{border-collapse:collapse;width:100%}.report-table th,.report-table td{border:1px solid #999;padding:3px 6px;text-align:left}
 @media print{.operator-unit{break-inside:auto}.operator-unit h3{break-after:avoid}.steps li{break-inside:avoid}}
+
+/* rc.14: Material Library dan profil potong. */
+#variant-modal .form-fields.dims{margin:0}
+#variant-error{color:#a3443c;font-size:12px;margin:0}#variant-error:empty{display:none}
+#variant-panel .optimizer-controls input{grid-column:1/3}
+#profile-form{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}#profile-form label{display:grid;gap:4px;flex:1 1 140px;min-width:0;font-size:10px;color:#586258}#profile-form input,#profile-form select{width:100%;min-width:0;border:1px solid #d9ddd4;border-radius:5px;padding:0 8px;background:#fff}#profile-form button{flex:1 1 100%;min-height:44px}#profile-list{padding-left:18px;font-size:12px}#profile-list li{margin-bottom:8px;overflow-wrap:anywhere}#profile-list button{min-height:44px;margin:4px 6px 0 0}
+
+/* rc.15: Simulation Studio. */
+#studio summary{min-height:44px;line-height:44px;font-weight:700;cursor:pointer}#studio h3{font-size:14px;margin:16px 0 8px}
+.studio-grid,.studio-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;align-items:end}
+.studio-row{border:1px solid var(--line);border-radius:6px;padding:8px;margin-bottom:8px}
+#studio label{display:grid;gap:4px;font-size:10px;color:#586258;min-width:0}#studio label.check{display:flex;align-items:center;gap:8px;min-height:44px}
+#studio input:not([type=checkbox]),#studio select{width:100%;min-width:0;border:1px solid #d9ddd4;border-radius:5px;padding:0 8px;background:#fff;min-height:44px}
+#studio input[type=checkbox]{width:18px;height:18px}#studio .record-action{min-height:44px}
+#studio-result{display:block}#studio-result:empty{display:none}
+
+/* rc.16: pustaka simulasi dan varian di layar sempit. */
+#sim-status,#variant-status{font-size:12px;color:var(--muted)}
+@media(max-width:600px){#sim-list .record,#variant-list .record{grid-template-columns:minmax(0,1fr)}}
+
+/* rc.17: pustaka sisa dan perbandingan skenario. */
+.remnant-add summary{min-height:44px;line-height:44px;font-weight:700;cursor:pointer}.remnant-add label{display:grid;gap:4px;font-size:10px;color:#586258;min-width:0}
+.remnant-add input,.remnant-add select{width:100%;min-width:0;min-height:44px;border:1px solid #d9ddd4;border-radius:5px;padding:0 8px;background:#fff}.remnant-add button{margin-top:8px}
+#remnant-error{color:#a3443c;font-size:12px}#remnant-error:empty{display:none}#remnant-status{font-size:12px;color:var(--muted)}
+#remnant-panel .optimizer-controls input{grid-column:1/3}
+@media(max-width:600px){#remnant-list .record{grid-template-columns:minmax(0,1fr)}}
+#sim-list label.check{display:flex;align-items:center;gap:8px;min-height:44px;font-size:11px}#sim-list label.check input{width:18px;height:18px}
+#sim-compare{font-size:11px}#sim-compare table{border-collapse:collapse;width:100%}#sim-compare th,#sim-compare td{border:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere;min-width:72px}#sim-compare td.best{font-weight:700;background:var(--soft-green)}
+
+#studio-import summary{min-height:44px;line-height:44px;cursor:pointer}#studio-import button{margin:8px 0;min-height:44px}
+
+.cut-check{margin:12px 0;min-width:0}.cut-check label{display:flex;gap:8px;align-items:flex-start;padding:8px 0}.cut-check input{width:22px;height:22px;flex:none}.cut-check small{display:block}

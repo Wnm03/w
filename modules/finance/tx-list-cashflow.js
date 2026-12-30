@@ -276,6 +276,43 @@ return`<div class="tx-tbl-wrap"><table class="tx-tbl"><thead><tr><th>Tanggal</th
 // berpotensi konflik krn item itu SENDIRI sedang dihapus total oleh
 // pemanggil (p.items=p.items.filter(...) tepat setelah cascade ini
 // selesai) -- lihat komentar di Renov.deleteItem().
+// S3611: penjualan Shop yang sudah punya retur tidak boleh dibongkar/diproses ulang dari Transaksi
+// (stok bertambah dobel, dana retur yatim, potongan laba hilang). Berlaku utk pemasukan jual & pengeluaran dana retur.
+function shopReturnedSaleForTx(t){
+if(!t)return null;
+const posted=(D.shopReturns||[]).filter(r=>r&&r.status==='POSTED');
+let saleId=null;
+if(t.cobekLinkId){if(posted.some(r=>r.saleId===t.cobekLinkId))saleId=t.cobekLinkId;}
+else if(t.cobekReturnId){const r=posted.find(x=>x.id===t.cobekReturnId);if(r)saleId=r.saleId;}
+return saleId?(D.cobek||[]).find(c=>c&&c.id===saleId)||null:null;
+}
+// S3611: keluarkan qty pembelian dari HPP rata-rata. Dipanggil SEBELUM stok dikurangi.
+// HPP yang sudah tidak berlaku (hargaBeli diubah manual sesudahnya) tidak disentuh.
+function shopUnreceiveHpp(p,qty,unit){
+if(!p||typeof ShopHPP==='undefined'||Number(p.hppRef)!==Number(p.hargaBeli||0))return;
+ShopHPP.unreceive(p,qty,unit);
+}
+// S3611: pengeluaran penerimaan PO dihapus -> qty diterima, status, bukti terima & HPP ikut mundur.
+function shopRevertPoReceipt(t){
+const po=t&&t.shopPurchaseId?(D.purchaseOrders||[]).find(x=>x&&x.id===t.shopPurchaseId):null;
+if(!po)return;
+const qty=Number(t.stockQty)||0;
+const list=Array.isArray(po.receipts)?po.receipts:[];
+let i=list.length-1;
+while(i>=0&&!(Number(list[i].qty)===qty&&Math.round(Number(list[i].amount))===Math.round(Number(t.amount))))i--;
+// Nominal transaksi bisa sudah diedit: cocokkan ulang dari qty saja.
+if(i<0){i=list.length-1;while(i>=0&&Number(list[i].qty)!==qty)i--;}
+const rc=i>=0?list[i]:null;
+const amount=rc?Number(rc.amount)||0:Number(t.amount)||0;
+shopUnreceiveHpp((D.products||[]).find(x=>x&&x.id===po.productId),qty,qty>0?amount/qty:0);
+if(rc)list.splice(i,1);
+po.receivedQty=Math.max(0,(Number(po.receivedQty)||0)-qty);
+if(po.receivedCostAmount!==undefined)po.receivedCostAmount=Math.max(0,(Number(po.receivedCostAmount)||0)-amount);
+po.status=po.receivedQty<=0?'ORDERED':(po.receivedQty<(Number(po.qty)||0)?'PARTIAL':'RECEIVED');
+if(po.receivedQty<=0)po.receivedDate=null;
+// Kunci idempoten ledger penerimaan berikutnya harus beda dari yang sudah dibatalkan.
+po.revertRev=(Number(po.revertRev)||0)+1;
+}
 function runTxDeleteCascades(t,opts){
 opts=opts||{};
 if(t&&t.bbmLinkId&&D.bbmLogs){
@@ -299,6 +336,7 @@ t.stockItems.forEach((si,_si_i)=>{
 const p=D.products.find(x=>x.id===si.productId);
 // S2725 (K4): stok < qty pembelian (sebagian sudah terjual) -> pengurangan di-clamp ke 0 & selisih hilang diam-diam. Catat utk peringatan.
 if(p&&(Number(p.stock)||0)<(Number(si.qty)||0))_stockShort.push(p.name+' (kurang '+((Number(si.qty)||0)-(Number(p.stock)||0))+')');
+shopUnreceiveHpp(p,si.qty,si.landedUnit||si.hargaBeli);
 if(p){if(typeof ProductRepository!=='undefined')ProductRepository.mutateStockDelta(p,-(si.qty||0),{source:'finance-delete',reason:'stock purchase reverted: transaction deleted',refType:'transaction',refId:t.id,idempotencyKey:'tx-delete-stock:'+t.id+':'+p.id+':'+_si_i});else p.stock=Math.max(0,(p.stock||0)-(si.qty||0));}
 });
 toast(`📦 Stok dikurangi (transaksi dihapus)`,2600);
@@ -307,6 +345,7 @@ if(_stockShort.length)toast('⚠️ Sebagian stok sudah terjual, stok diset 0: '
 const _zeroNow=t.stockItems.map(si=>D.products.find(x=>x.id===si.productId)).filter(p=>p&&(Number(p.stock)||0)===0).map(p=>p.name);
 if(_zeroNow.length)toast('ℹ️ Produk tetap ada di Etalase dengan stok 0: '+[...new Set(_zeroNow)].join(', ')+'. Hapus manual bila tidak dipakai.',6000);
 } else if(t&&t.stockProductId){
+shopRevertPoReceipt(t);
 const p=D.products.find(x=>x.id===t.stockProductId);
 if(p){if(typeof ProductRepository!=='undefined')ProductRepository.mutateStockDelta(p,-(t.stockQty||0),{source:'finance-delete',reason:'stock purchase reverted: transaction deleted',refType:'transaction',refId:t.id,idempotencyKey:'tx-delete-stock:'+t.id+':'+p.id});else p.stock=Math.max(0,(p.stock||0)-(t.stockQty||0));toast(`📦 Stok "${p.name}" dikurangi ${t.stockQty} (transaksi dihapus)`,2600);}
 }
@@ -406,6 +445,7 @@ if(typeof _financeMutationBlockedByStaleState==='function'&&_financeMutationBloc
 // terhapus). Guard di baris PERTAMA, sebelum askConfirm() dipanggil.
 if(String(id).startsWith('vbill_')){toast('Tagihan ini belum dibayar');return;}
 if(typeof ensureShopIfData==='function'&&!(await ensureShopIfData())){toast('⛔ Modul Shop gagal dimuat — transaksi tidak dihapus. Cek koneksi lalu coba lagi');return;}
+if(shopReturnedSaleForTx(D.transactions.find(x=>x.id===id))){toast('⛔ Penjualan Shop ini sudah punya retur. Batalkan dari riwayat Shop (⋯ → Batalkan transaksi), jangan dari Transaksi.',7000);return;}
 {const _t0=D.transactions.find(x=>x.id===id);const _blk=stockPurchaseDeleteBlockers(_t0);
 if(_blk.length){toast('⛔ Pembelian tidak bisa dihapus: stok sudah terjual/terpakai sebagian — '+_blk.map(b=>b.name+' (stok '+b.stock+', pembelian '+b.qty+')').join(', ')+'. Gunakan retur atau penyesuaian stok.',7000);return;}}
 // S3333 (T2-10, sebelum dialog konfirmasi): transfer bagi hasil proyek Renovasi (pencairanFinal.rows[].transferPairId) tidak boleh dihapus dari Transaksi: menghapus pasangan transfer mengubah saldo akun & utang titipan sementara proyek tetap tercatat selesai.
@@ -466,7 +506,7 @@ const _deleteAtomic=(typeof FinanceCrossEntityAtomic!=='undefined')
       'bbmLogs','products','cobek','servisLogs','partsStock',
       'investmentTx','renovProjects','sewaKios','tukangAbsensi','titipanBorrowings','titipanOwnerMovements',
       // S3130 (B4): cascade stok memanggil ProductRepository.mutateStockDelta -> menulis ledger; ikut boundary (pola cobek-tx-cart.js captureShopSaleSnapshot).
-      'shopInventoryLedger','shopAuditTrail'
+      'shopInventoryLedger','shopAuditTrail','purchaseOrders'
     ])
   : null;
 try{

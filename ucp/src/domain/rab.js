@@ -24,34 +24,42 @@ export function parseRab(text){
  return {set,items};
 }
 // Baris bahan potong dari job terbaru per material dan jenis; peringatan bila job tidak cocok dengan daftar potong.
-export function cutLines(projectId,plans,parts,materials,stocks=[]){
+export function cutLines(projectId,plans,parts,materials,stocks=[],variants=[]){
  const lines=new Map(),warnings=[],notes=new Set(),used=[];
  const mine=parts.filter(p=>p.projectId===projectId);
  for(const key of new Set(mine.map(p=>`${p.materialId}|${p.widthUm?'2d':'1d'}`))){
   const [mid,kind]=key.split('|'),found=materials.find(m=>m.id===mid),material=found?.name||'?',spare=found?.sparePct,need=mine.filter(p=>p.materialId===mid&&(p.widthUm?'2d':'1d')===kind);
-  const known=thicknessesOf(stocks,mid,kind==='2d'),multi=known.length>1;
+  // Varian dipisah seperti tebal: tiap (varian, tebal) boleh punya job sendiri.
+  const own=stocks.filter(s=>s.materialId===mid&&Boolean(s.widthUm)===(kind==='2d')),mixed=new Set(need.map(p=>p.variantId||'')).size>1;
   const jobs=plans.filter(x=>x.projectId===projectId&&x.kind===kind&&x.materialName===material).sort((a,b)=>Boolean(b.approved)-Boolean(a.approved)||b.createdAt.localeCompare(a.createdAt));
   if(!jobs.length){warnings.push(`${material}: belum ada job tersimpan`);continue;}
   // Lebih dari satu tebal: tiap tebal memakai job terbarunya sendiri.
-  for(const t of new Set(need.map(p=>multi?p.thicknessUm||0:0))){
-   const group=need.filter(p=>!multi||(p.thicknessUm||0)===t),label=t?`${material} tebal ${t/1000} mm`:material;
+  const sections=new Map();
+  for(const p of need){const v=p.variantId||'';
+   const scope=v?own.filter(s=>s.variantId===v):own.some(s=>!s.variantId)?own.filter(s=>!s.variantId):own,known=thicknessesOf(scope,mid,kind==='2d'),multi=known.length>1,t=multi?p.thicknessUm||0:0,key=`${mixed?v:''}|${t}`;
+   if(!sections.has(key))sections.set(key,{v,t,multi,known,group:[]});sections.get(key).group.push(p);}
+  for(const {v,t,multi,known,group} of sections.values()){
+   const vname=mixed&&v?variants.find(x=>x.id===v)?.name:'',label=`${material}${vname?' '+vname:''}${t?` tebal ${t/1000} mm`:''}`;
    if(multi&&!t){warnings.push(`${material}: isi tebal part (${group.map(p=>p.name).join(', ')})`);continue;}
    const has=r=>[...(r.bars||r.sheets||[]).flatMap(u=>u.items||u.placements),...r.unplaced].some(x=>group.some(p=>p.id===x.partId));
-   const plan=multi?jobs.find(x=>has(x.result)):jobs[0];
+   const split=multi||mixed,plan=split?jobs.find(x=>has(x.result)):jobs[0];
    if(!plan){warnings.push(`${label}: belum ada job tersimpan`);continue;}
    if(plan.approved&&jobs.some(x=>x.createdAt>plan.createdAt&&has(x.result)))notes.add(`${label}: memakai job disetujui v${versionOf(plan,plans)}, ada job lebih baru`);
    const r=plan.result,units=r.bars||r.sheets||[];
-   const got=[...units.flatMap(u=>(u.items||u.placements).map(x=>({...x,thick:u.thicknessUm}))),...r.unplaced.map(x=>({...x,free:true}))];
-   const same=group.every(p=>{const g=got.filter(x=>x.partId===p.id);return g.length===p.quantity&&g.every(x=>{const d=x.lengthUm?[x.lengthUm]:[x.width,x.height];return d.includes(cutLength(p,found))&&(!p.widthUm||d.includes(p.widthUm))&&(x.free||!p.thicknessUm||x.thick===p.thicknessUm);});})&&got.every(x=>need.some(p=>p.id===x.partId));
+   const got=[...units.flatMap(u=>(u.items||u.placements).map(x=>({...x,thick:u.thicknessUm,variant:u.variantId}))),...r.unplaced.map(x=>({...x,free:true}))];
+   const same=group.every(p=>{const g=got.filter(x=>x.partId===p.id);return g.length===p.quantity&&g.every(x=>{const d=x.lengthUm?[x.lengthUm]:[x.width,x.height];return d.includes(cutLength(p,found))&&(!p.widthUm||d.includes(p.widthUm))&&(x.free||!p.thicknessUm||x.thick===p.thicknessUm)&&(x.free||!p.variantId||x.variant===p.variantId);});})&&got.every(x=>need.some(p=>p.id===x.partId));
    if(!same)warnings.push(`${label}: daftar potong berubah sejak job dibuat, hitung ulang`);
    const missed=r.unplaced.filter(x=>group.some(p=>p.id===x.partId));
-   if(missed.length)warnings.push(`${label}: ${missed.length} part belum terpasang${missed.some(x=>x.reason==='tebal')?' (tidak ada stok dengan tebal itu)':''}`);
-   for(const u of units){if(multi&&!(u.items||u.placements).some(x=>group.some(p=>p.id===x.partId)))continue;
+   if(missed.length)warnings.push(`${label}: ${missed.length} part belum terpasang${missed.some(x=>x.reason==='tebal')?' (tidak ada stok dengan tebal itu)':missed.some(x=>x.reason==='varian')?' (tidak ada stok varian itu)':''}`);
+   for(const u of units){if(split&&!(u.items||u.placements).some(x=>group.some(p=>p.id===x.partId)))continue;
     const thick=u.thicknessUm||u.stock.thicknessUm||(known.length===1?known[0]:0),roll=materials.find(m=>m.id===mid)?.shape==='roll';
-    const s=u.stock,size=s.width?`${s.width/1000}x${s.height/1000}`:`${s.length/1000}`,th=multi&&u.thicknessUm?` tebal ${u.thicknessUm/1000}`:'',k=`${material}|${size}|${u.cost}${th}`,l=lines.get(k)||{group:'potong',name:`${material} ${size} mm${th?th+' mm':''}`,unit:s.width?roll?'roll':'lembar':'batang',qty:0,price:u.cost,plain:`${material} ${size} mm`,tebal:thick,idUnit:s.width?'lembar':'batang',...(spare!=null&&{spare})};if(spare!=null)notes.add(`${material}: cadangan khusus ${String(spare).replace('.',',')}%`);l.qty++;lines.set(k,l);used.push({...u,jobStock:r.stock,materialName:material});}
+    const s=u.stock,size=s.width?`${s.width/1000}x${s.height/1000}`:`${s.length/1000}`,th=multi&&u.thicknessUm?` tebal ${u.thicknessUm/1000}`:'',k=`${material}|${size}|${u.cost}${th}${u.variantId?'|'+u.variantId:''}`,l=lines.get(k)||{group:'potong',name:`${material} ${size} mm${th?th+' mm':''}`,unit:s.width?roll?'roll':'lembar':'batang',qty:0,price:u.cost,variantId:u.variantId,plain:`${material} ${size} mm`,tebal:thick,idUnit:s.width?'lembar':'batang',...(spare!=null&&{spare})};if(spare!=null)notes.add(`${material}: cadangan khusus ${String(spare).replace('.',',')}%`);l.qty++;lines.set(k,l);used.push({...u,jobStock:r.stock,materialName:material});}
   }
  }
- return {lines:[...lines.values()],warnings,notes:[...notes],used};
+ // Nama baris diberi nama varian hanya bila tanpa itu dua varian terlihat sama (menjaga ID Keluarga W).
+ const list=[...lines.values()],seen=new Map();for(const l of list)seen.set(l.name,(seen.get(l.name)||new Set()).add(l.variantId||''));
+ for(const l of list){if(seen.get(l.name).size>1&&l.variantId){const n=variants.find(x=>x.id===l.variantId)?.name||l.variantId;l.name+=` (${n})`;l.plain+=` (${n})`;}delete l.variantId;}
+ return {lines:list,warnings,notes:[...notes],used};
 }
 // rumus: jumlah = dasar x faktor, dibulatkan ke atas. Filter cocok dengan nama part atau material.
 // Luas sebenarnya (mm²·1e6 = µm²): L, lingkaran, dan poligon tidak memakai kotak pembatas.

@@ -1,7 +1,9 @@
+import {simulationSizes} from '../domain/simulation.js';
+import {variantCuts} from '../domain/cutting-profile.js';
 import {all,put,remove} from '../storage/db.js';
 import {id as newId,makePart} from '../domain/models.js';
 import {mmToUmNonNegative,mmToUm,assertPlain} from '../domain/units.js';
-import {thicknessesOf,uncut,stampMaterial,allowParts,axisKerfOf,available,heldUnits} from '../domain/inventory.js';
+import {thicknessesOf,uncut,stampMaterial,allowParts,axisKerfOf,available,heldUnits,cutNotApplied} from '../domain/inventory.js';
 import {DEFAULT_TEXT,parseRab,cutLines,computeRab,toCsv,toKwCsv,kwRows,applyRules,wallStrips} from '../domain/rab.js';
 import {layoutHtml,linearHtml} from './layout.js';
 import {partCosts,scenariosOf,saveScenario} from '../domain/biaya.js';
@@ -18,8 +20,8 @@ function publish(project,rows){
 async function build(){
  last=null;const project=(await all('projects')).find(p=>p.id===select.value);
  if(!project){box.textContent='Pilih proyek dulu.';return;}
- const input=parseRab(text.value),[plans,parts,materials,stocks]=await Promise.all(['plans','parts','materials','stocks'].map(all));
- const {lines,warnings,notes,used}=cutLines(project.id,plans,parts,materials,stocks),own=parts.filter(p=>p.projectId===project.id),rules=applyRules(input.items,lines,own,materials,used),rab=computeRab(lines,{...input,items:rules.items});warnings.push(...rules.warnings);
+ const input=parseRab(text.value),[plans,parts,materials,stocks,variants]=await Promise.all(['plans','parts','materials','stocks','materialVariants'].map(all));
+ const {lines,warnings,notes,used}=cutLines(project.id,plans,parts,materials,stocks,variants),own=parts.filter(p=>p.projectId===project.id),rules=applyRules(input.items,lines,own,materials,used),rab=computeRab(lines,{...input,items:rules.items});warnings.push(...rules.warnings);
  const keys=structuredClone(project.kwKeys||{});let rows=null;
  if(!warnings.length)try{rows=kwRows(rab,project.id,keys);}catch(err){console.warn('Belum ada yang dikirim ke Keluarga W',err);}
  await put('projects',{...project,rabText:text.value,kwKeys:keys});
@@ -79,20 +81,23 @@ $('#wall-run').onclick=async()=>{const out=$('#wall-result');try{
  const known=thicknessesOf(await all('stocks'),materialId,false);
  if(known.length>1&&!thicknessMm)throw new Error(`Isi tebal: stok material ini punya tebal ${known.map(t=>t/1000).join(' dan ')} mm`);
  if(thicknessMm)mmToUm(thicknessMm);
- const rows=[['utuh',s.full],[`rip ${s.ripWidth} mm`,s.rips]].filter(r=>r[1]).map(([label,quantity])=>makePart({projectId,materialId,name:`${side} - lajur ${label}`,lengthMm:height,thicknessMm,quantity,allowRotate:false}));
+ const variantId=existing.find(p=>p.materialId===materialId)?.variantId||'';
+ const rows=[['utuh',s.full],[`rip ${s.ripWidth} mm`,s.rips]].filter(r=>r[1]).map(([label,quantity])=>makePart({projectId,materialId,variantId,name:`${side} - lajur ${label}`,lengthMm:height,thicknessMm,quantity,allowRotate:false}));
  for(const p of existing)await remove('parts',p.id);
  for(const p of rows)await put('parts',p);
  out.textContent=`${s.full} lajur utuh${s.rips?` + ${s.rips} rip ${s.ripWidth} mm`:''} masuk Daftar potong. Jalankan optimasi lagi.`;
 }catch(err){out.textContent=err.message;}};
 $('#rab-all').onclick=run(async()=>{
  const projectId=select.value;if(!projectId)throw new Error('Pilih proyek dulu.');
- const [parts,stocks,materials,projects]=await Promise.all(['parts','stocks','materials','projects'].map(all)),mine=parts.filter(p=>p.projectId===projectId),skipped=[],drawings=[];
+ const [parts,stocks,materials,projects,variants,profiles,plans]=await Promise.all(['parts','stocks','materials','projects','materialVariants','cuttingProfiles','plans'].map(all)),mine=parts.filter(p=>p.projectId===projectId),skipped=[],finished=[],drawings=[];
  const kerf=mmToUmNonNegative(Number($('#kerf').value||0)),trim=mmToUmNonNegative(Number($('#trim').value||0)),usable=available(stocks,projectId),held=heldUnits(stocks,projectId,[...new Set(mine.map(p=>p.materialId))]);let done=0;
  for(const key of new Set(mine.map(p=>`${p.materialId}|${p.widthUm?'2d':'1d'}`))){
   const [mid,kind]=key.split('|'),material=materials.find(m=>m.id===mid)?.name||'?',pool=usable.filter(s=>s.materialId===mid&&s.quantity>0&&Boolean(s.widthUm)===(kind==='2d'));
+  // Semua part material ini sudah dipotong: jangan buat job baru untuk part yang sama.
+  if(!uncut(mine.filter(p=>p.materialId===mid&&Boolean(p.widthUm)===(kind==='2d')),plans).length){finished.push(material);continue;}
   if(!pool.length){skipped.push(material);continue;}
   box.textContent=`Menghitung ${material}…`;
-  const result=await work(kind==='1d'?'linear-1d':'panel-2d',{stocks:pool,parts:allowParts(mine.filter(p=>p.materialId===mid&&Boolean(p.widthUm)===(kind==='2d')),materials.find(m=>m.id===mid)),thicknesses:thicknessesOf(stocks,mid,kind==='2d'),roll:materials.find(m=>m.id===mid)?.shape==='roll',kerf:materials.find(m=>m.id===mid)?.kerfUm??kerf,...axisKerfOf(materials.find(m=>m.id===mid)),trim:materials.find(m=>m.id===mid)?.trimUm??trim});
+  const result=await work(kind==='1d'?'linear-1d':'panel-2d',{stocks:pool,parts:allowParts(mine.filter(p=>p.materialId===mid&&Boolean(p.widthUm)===(kind==='2d')),materials.find(m=>m.id===mid)),cuts:variantCuts(mid,variants,profiles),thicknesses:thicknessesOf(stocks,mid,kind==='2d'),catalog:stocks.filter(s=>s.materialId===mid&&Boolean(s.widthUm)===(kind==='2d')),roll:materials.find(m=>m.id===mid)?.shape==='roll',kerf:materials.find(m=>m.id===mid)?.kerfUm??kerf,...axisKerfOf(materials.find(m=>m.id===mid)),trim:materials.find(m=>m.id===mid)?.trimUm??trim});
   if(!result.stock)throw new Error(`${material}: ${result.errors?.join('; ')||'gagal dihitung'}`);
   const project=projects.find(p=>p.id===projectId);
   stampMaterial(result,materials.find(m=>m.id===mid));
@@ -100,7 +105,7 @@ $('#rab-all').onclick=run(async()=>{
   drawings.push(`<section class="rab-drawing"><h3>${esc(material)} · ${kind==='1d'?'batang':'panel'}</h3>${kind==='1d'?linearHtml(result):layoutHtml(result)}</section>`);
  }
  document.dispatchEvent(new Event('ucp-refresh'));
- await build();box.insertAdjacentHTML('beforeend',drawings.join(''));box.querySelector('.rab-doc').insertAdjacentHTML('afterbegin',`<p>${done} material dihitung dan disimpan.${skipped.length?' Tanpa stok: '+esc(skipped.join(', ')):''}${held?` ${held} unit dicadangkan untuk proyek lain tidak dipakai.`:''}</p>`);
+ await build();box.insertAdjacentHTML('beforeend',drawings.join(''));box.querySelector('.rab-doc').insertAdjacentHTML('afterbegin',`<p>${done} material dihitung dan disimpan.${skipped.length?' Tanpa stok: '+esc(skipped.join(', ')):''}${cutNotApplied(plans,projectId).length?' PERIKSA: sudah dicentang dipotong tetapi stok belum dikurangi: '+esc(cutNotApplied(plans,projectId).join(', '))+'. Terapkan job itu ke stok sebelum memotong lagi.':''}${finished.length?' Sudah dipotong semua, tidak dihitung lagi: '+esc(finished.join(', ')):''}${held?` ${held} unit dicadangkan untuk proyek lain tidak dipakai.`:''}</p>`);
 });
 function work(engine,input){return new Promise((resolve,reject)=>{const w=new Worker(new URL('../workers/optimizer.worker.js',import.meta.url),{type:'module'}),t=setTimeout(()=>{w.terminate();reject(new Error('Waktu optimasi habis.'));},20000);w.onmessage=e=>{clearTimeout(t);w.terminate();resolve(e.data);};w.onerror=e=>{clearTimeout(t);w.terminate();reject(new Error(e.message));};w.postMessage({requestId:newId(),engine,input});});}
 
@@ -109,18 +114,21 @@ const csvCell=v=>{const s=String(v??'').replace(/[;\r\n]+/g,' ');return /^[=+\-@
 $('#rab-buy').onclick=run(async()=>{
  const projectId=select.value;if(!projectId)throw new Error('Pilih proyek dulu.');
  const spare=parseRab(text.value).set.cadangan;
- const [parts,stocks,materials,plans,projects]=await Promise.all(['parts','stocks','materials','plans','projects'].map(all)),mine=uncut(parts.filter(p=>p.projectId===projectId),plans),rows=[],notes=[],special=[];
+ const [parts,stocks,materials,plans,projects,variants,profiles]=await Promise.all(['parts','stocks','materials','plans','projects','materialVariants','cuttingProfiles'].map(all)),mine=uncut(parts.filter(p=>p.projectId===projectId),plans),rows=[],notes=[],special=[];
  const kerf=mmToUmNonNegative(Number($('#kerf').value||0)),trim=mmToUmNonNegative(Number($('#trim').value||0));
  const usable=available(stocks,projectId),held=heldUnits(stocks,projectId,[...new Set(mine.map(p=>p.materialId))]);if(held)notes.push(`${held} unit stok dicadangkan untuk proyek lain, tidak dihitung sebagai milik proyek ini`);
  for(const key of new Set(mine.map(p=>`${p.materialId}|${p.widthUm?'2d':'1d'}`))){
   const [mid,kind]=key.split('|'),m=materials.find(x=>x.id===mid),name=m?.name||'?',pct=m?.sparePct??spare,pool=usable.filter(s=>s.materialId===mid&&Boolean(s.widthUm)===(kind==='2d'));
+  const sim=pool.length?null:simulationSizes(plans,parts,{projectId,materialId:mid,kind});if(sim)pool.push(...sim.stocks);
   if(!pool.length){notes.push(`${name}: belum ada data ukuran stok, tambahkan di Persediaan`);continue;}
+  if(sim)notes.push(`${name}: ukuran, harga, dan kerf diambil dari simulasi`);
   box.textContent=`Menghitung ${name}…`;
-  const r=await work(`buy-${kind}`,{stocks:pool,parts:allowParts(mine.filter(p=>p.materialId===mid&&Boolean(p.widthUm)===(kind==='2d')),m),roll:m?.shape==='roll',kerf:m?.kerfUm??kerf,...axisKerfOf(m),trim:m?.trimUm??trim});
+  const r=await work(`buy-${kind}`,{cuts:variantCuts(mid,variants,profiles),stocks:pool,parts:allowParts(mine.filter(p=>p.materialId===mid&&Boolean(p.widthUm)===(kind==='2d')),m),roll:m?.shape==='roll',kerf:m?.kerfUm??kerf,...axisKerfOf(m),trim:m?.trimUm??trim,...(sim&&{kerfX:undefined,kerfY:undefined,...sim.cut})});
   if(!r.buy)throw new Error(`${name}: ${r.errors?.join('; ')||'gagal dihitung'}`);
   if(m?.sparePct!=null&&r.buy.length)special.push(`${name} ${String(pct).replace('.',',')}%`);
-  for(const b of r.buy)rows.push({name,size:`${b.lengthUm/1000}${b.widthUm?' x '+b.widthUm/1000:''} mm${b.thicknessUm?', tebal '+b.thicknessUm/1000+' mm':''}`,quantity:b.quantity+Math.ceil(b.quantity*pct/100-1e-9),cost:b.cost,total:b.cost*(b.quantity+Math.ceil(b.quantity*pct/100-1e-9))});
-  for(const u of r.unmet)notes.push(`${name}: ${u.name}, ${u.quantity} pcs ${u.reason==='tebal'?'tidak ada ukuran stok dengan tebal itu':u.reason==='oversize'?'terlalu besar untuk ukuran stok':'belum ada ukuran stok utuh'}`);
+  const catalogNames=await all('materialVariants');
+  for(const b of r.buy)rows.push({name:b.variantId?`${name} (${catalogNames.find(v=>v.id===b.variantId)?.name||'varian'})`:name,size:`${b.lengthUm/1000}${b.widthUm?' x '+b.widthUm/1000:''} mm${b.thicknessUm?', tebal '+b.thicknessUm/1000+' mm':''}`,quantity:b.quantity+Math.ceil(b.quantity*pct/100-1e-9),cost:b.cost,total:b.cost*(b.quantity+Math.ceil(b.quantity*pct/100-1e-9))});
+  for(const u of r.unmet)notes.push(`${name}: ${u.name}, ${u.quantity} pcs ${u.reason==='varian'?'tidak ada ukuran stok untuk varian itu':u.reason==='tebal'?'tidak ada ukuran stok dengan tebal itu':u.reason==='oversize'?'terlalu besar untuk ukuran stok':'belum ada ukuran stok utuh'}`);
  }
  const total=rows.reduce((n,r)=>n+r.total,0),project=projects.find(p=>p.id===projectId)?.name||'';
  box.innerHTML=`<div class="rab-doc"><p><strong>Daftar pembelian</strong> (perkiraan, ${special.length?`cadangan umum ${spare}%, khusus: ${esc(special.join(', '))}`:spare?`termasuk cadangan ${spare}%`:'tanpa cadangan'})</p>${notes.map(n=>`<p><strong>Periksa:</strong> ${esc(n)}</p>`).join('')}${rows.length?`<div class="rab-scroll"><table><thead><tr><th>Bahan</th><th>Ukuran</th><th>Beli</th><th>Harga</th><th>Jumlah</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.size)}</td><td>${r.quantity}</td><td>${r.cost?rp(r.cost):'belum diisi'}</td><td>${rp(r.total)}</td></tr>`).join('')}<tr class="rab-total"><td colspan="4">TOTAL BELI</td><td>${rp(total)}</td></tr></tbody></table></div><button id="buy-csv" class="button button-outline">Unduh CSV pembelian</button>`:`<p>${notes.length?'Tidak ada baris pembelian yang bisa dihitung.':'Stok yang ada sudah cukup.'}</p>`}</div>`;

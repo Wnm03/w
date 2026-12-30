@@ -553,7 +553,7 @@ let subtotal=0,modal=0;
 const lines=curTxShopSaleCart.map(it=>{
 const p=D.products.find(x=>x.id===it.productId);
 const lineTotal=it.harga*it.qty;
-subtotal+=lineTotal;modal+=(p?(typeof ShopHPP!=='undefined'?ShopHPP.unit(p):(p.hargaBeli||0)):0)*it.qty;
+subtotal+=lineTotal;modal+=(it.unitCost!=null&&Number.isFinite(Number(it.unitCost))?Number(it.unitCost):(p?(typeof ShopHPP!=='undefined'?ShopHPP.unit(p):(p.hargaBeli||0)):0))*it.qty; // S3611: baris lama pakai HPP tersimpan
 return{...it,lineTotal};
 });
 const _diskonN=parseFloat(document.getElementById('txShopSaleDiskon')?.value);
@@ -927,7 +927,7 @@ const panel=document.getElementById('txShopSalePanel');
 if(!panel||panel.style.display==='none')return;
 if(!curTxShopSaleCart.length){toast('⚠️ Belum ada produk di daftar penjualan shop — tambahkan dulu');return;}
 const{lines,subtotal,diskon,ongkir,total,profit}=computeTxShopSaleTotals();
-const items=lines.map(l=>({productId:l.productId,name:l.name,qty:l.qty,harga:l.harga,lineTotal:l.lineTotal}));
+const items=lines.map(l=>Object.assign({productId:l.productId,name:l.name,qty:l.qty,harga:l.harga,lineTotal:l.lineTotal},l.unitCost!=null?{unitCost:l.unitCost}:{}));
 const customer={
 name:(document.getElementById('txShopSaleCustName')?.value||'').trim(),
 phone:(document.getElementById('txShopSaleCustPhone')?.value||'').trim(),

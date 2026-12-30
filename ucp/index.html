@@ -41,12 +41,45 @@
         <div id="stock-tools" class="optimizer-actions" hidden><button id="stock-labels" class="button button-outline">Cetak label stok</button><button id="remnant-labels" class="button button-outline">Label sisa saja</button></div>
         <div id="records" class="records" aria-live="polite"></div>
       </section>
+      <section class="optimizer-panel" id="variant-panel" hidden>
+        <div class="panel-heading"><div><div class="overline">MATERIAL LIBRARY</div><h2>Varian material</h2></div><button id="variant-add" class="button button-primary" type="button">＋ Tambah varian</button></div>
+        <div class="optimizer-controls"><label>Cari varian<input id="variant-search" type="search" autocomplete="off" placeholder="Nama, ukuran, kode…"></label><label>Material<select id="variant-material"></select></label><label>Bentuk<select id="variant-shape"></select></label></div>
+        <p id="variant-status" role="status"></p>
+        <div id="variant-list" class="records"></div>
+      </section>
+      <section class="optimizer-panel" id="remnant-panel" hidden>
+        <div class="optimizer-head"><div><div class="overline">REMNANT LIBRARY</div><h2>Pustaka sisa potongan</h2></div></div>
+        <div class="optimizer-controls"><label>Cari sisa<input id="remnant-search" type="search" autocomplete="off"></label><label>Material<select id="remnant-material"></select></label><label>Jenis<select id="remnant-kind"><option value="">Semua</option><option value="1d">Batang</option><option value="2d">Panel</option></select></label><label>Panjang minimal (mm)<input id="remnant-min" inputmode="decimal"></label></div>
+        <details class="remnant-add"><summary>Tambah sisa manual</summary><form id="remnant-form"><div class="studio-grid"><label>Material<select name="materialId" required></select></label><label>Varian (opsional)<select name="variantId"></select></label><label>Nama<input name="name" maxlength="120"></label><label>Panjang (mm)<input name="lengthMm" inputmode="decimal"></label><label>Lebar (mm, kosong = batang)<input name="widthMm" inputmode="decimal"></label><label>Tebal (mm)<input name="thicknessMm" inputmode="decimal"></label><label>Jumlah<input name="quantity" inputmode="numeric" value="1"></label><label>Nilai per unit (Rp)<input name="cost" inputmode="decimal"></label></div><p id="remnant-error" role="alert"></p><button type="submit" class="button button-primary">Simpan sisa</button></form></details>
+        <p id="remnant-status" role="status"></p>
+        <div id="remnant-list" class="records"></div>
+      </section>
       <section class="optimizer-panel">
         <div class="optimizer-head"><div><div class="overline">RENCANA POTONG</div><h2>Optimasi pemotongan</h2><p>Susun rencana potong dari data persediaan dan daftar part.</p></div></div>
         <div class="optimizer-controls"><label>Sisa minimum <span>mm</span><input id="min-remnant" type="number" min="0" step="1" value="300"></label><label>Proyek<select id="project-select"><option value="">Semua part</option></select></label><label>Stok dipakai<select id="stock-select"><option value="">Otomatis (gabung stok cocok)</option></select></label><label>Lebar mata potong <span>mm</span><input id="kerf" type="number" min="0" step="0.1" value="3"></label><label>Trim tepi / ujung <span>mm</span><input id="trim" type="number" min="0" step="0.1" value="0"></label></div>
         <div class="optimizer-actions"><button id="run-1d" class="button button-primary">Optimasi batang 1D <span>↗</span></button><button id="run-2d" class="button button-outline">Optimasi panel 2D <span>↗</span></button></div>
         <div id="optimization-result" class="result-area"><span class="result-dot"></span><span>Hasil optimasi akan ditampilkan di area ini. Jalankan setelah data stok dan part tersedia.</span></div>
         <p class="disclaimer">Hasil merupakan perkiraan susunan potong. Periksa ukuran, orientasi, dan urutan pemotongan sebelum digunakan di workshop.</p>
+      </section>
+      <section class="optimizer-panel" id="studio-panel">
+        <div class="optimizer-head"><div><div class="overline">SIMULATION STUDIO</div><h2>Simulasi tanpa proyek</h2><p>Coba ukuran stok dan part. Persediaan tidak dikurangi.</p></div></div>
+        <details id="studio"><summary>Buka studio</summary>
+        <form id="studio-form" novalidate>
+          <div class="studio-grid"><label>Judul<input name="title" maxlength="120" placeholder="mis. Rak dapur"></label><label>Jenis<select name="kind"><option value="1d">Batang 1D</option><option value="2d">Panel 2D</option></select></label><label>Varian material<select name="variantId"></select></label><label>Profil potong<select name="profileId"></select></label><label>Kerf (mm)<input name="kerf" inputmode="decimal" value="3"></label><label class="axis">Kerf menyamping (mm, kosong = kerf)<input name="kerfX" inputmode="decimal"></label><label class="axis">Kerf memanjang (mm, kosong = kerf)<input name="kerfY" inputmode="decimal"></label><label>Trim (mm)<input name="trim" inputmode="decimal" value="0"></label><label>Sisa minimum (mm)<input name="minRemnant" inputmode="decimal" value="300"></label><label class="check"><input name="roll" type="checkbox"> Gulungan</label></div>
+          <h3>Stok</h3><div id="studio-stocks"></div><button id="studio-add-stock" type="button" class="button button-outline">＋ Ukuran stok</button>
+          <h3>Part</h3><details id="studio-import"><summary>Ambil part dari Daftar potong</summary><div class="studio-grid"><label>Proyek<select name="sourceProject"></select></label><label>Material / varian / tebal<select name="sourceGroup"></select></label></div><button id="studio-import-run" type="button" class="button button-outline">Salin ke studio</button><p id="studio-import-status" role="status"></p></details><div id="studio-parts"></div><button id="studio-add-part" type="button" class="button button-outline">＋ Part</button>
+          <div class="optimizer-actions"><button id="studio-run" type="submit" class="button button-primary">Hitung simulasi</button></div>
+        </form>
+        <div id="studio-result" class="result-area"></div>
+        </details>
+      </section>
+      <section class="optimizer-panel" id="sim-panel">
+        <div class="optimizer-head"><div><div class="overline">SIMULATION LIBRARY</div><h2>Simulasi tersimpan</h2></div></div>
+        <div class="toolbar"><label class="search-box"><span>⌕</span><input id="sim-search" type="search" placeholder="Cari simulasi…" autocomplete="off"></label></div>
+        <p id="sim-status" role="status"></p>
+        <div id="sim-list" class="records"></div>
+        <div class="optimizer-actions"><button id="sim-compare-run" type="button" class="button button-outline" disabled>Bandingkan (0)</button></div>
+        <div id="sim-compare"></div>
       </section>
       <section class="optimizer-panel" id="rab-panel">
         <div class="optimizer-head"><div><div class="overline">ANGGARAN</div><h2>RAB proyek</h2><p>Bahan potong diambil dari job tersimpan. Item lain diisi di bawah: kelompok;nama;satuan;jumlah;harga. Jasa boleh dihitung otomatis: tambah ;part, ;meter, ;batang, ;lembar, ;iris, ;m2, atau ;m2@lebar_mm (jumlah = faktor, mis. jam per part).</p></div></div>
@@ -58,12 +91,19 @@
         <div id="rab-result" class="result-area"></div>
       </section>
       <footer><span>UNIVERSAL CUTLIST PRO</span><span>Data tersimpan lokal · Buat backup secara berkala</span></footer>
-    </main>
+    <section class="optimizer-panel" id="profile-panel"><h2>Profil pemotongan</h2>
+<form id="profile-form"><label>Material<select name="materialId" required></select></label><label>Varian<select name="variantId"></select></label><label>Nama profil<input name="name" required maxlength="80"></label><label>Metode<select name="method"></select></label><label>Kerf (mm)<input name="kerfMm" inputmode="decimal" required></label><label>Trim (mm)<input name="trimStartMm" inputmode="decimal"></label><label>Catatan mesin<input name="note" maxlength="500"></label><button type="submit">Simpan profil</button></form>
+<p id="profile-status" role="status"></p><ul id="profile-list"></ul></section>
+</main>
   </div>
   <dialog id="modal" class="entry-dialog"><form id="entry-form"><div class="dialog-heading"><div><div class="overline">DATA WORKSPACE</div><h2 id="form-title">Tambah data</h2></div><button type="button" id="cancel" class="close-button" aria-label="Tutup">×</button></div><div id="form-fields" class="form-fields"></div><div class="dialog-actions"><button type="button" id="cancel-bottom" class="button button-outline">Batal</button><button class="button button-primary" type="submit">Simpan data</button></div></form></dialog>
+  <dialog id="variant-modal" class="entry-dialog"><form id="variant-form"><div class="dialog-heading"><div><div class="overline">MATERIAL LIBRARY</div><h2 id="variant-title">Tambah varian</h2></div><button type="button" class="close-button" data-close aria-label="Tutup">×</button></div><div class="form-fields">
+    <label>Material<select name="materialId" required></select></label><label>Bentuk stok<select name="shape"></select></label><label>Nama varian (kosong = dari ukuran)<input name="name" maxlength="120"></label><label>Satuan ukuran<select name="sizeUnit"><option value="mm">mm</option><option value="cm">cm</option><option value="in">inci</option><option value="ft">feet</option></select></label><div id="variant-dims" class="form-fields dims"></div>
+    <label>Harga per unit (Rp)<input name="cost" inputmode="decimal"></label><div class="two"><label>Warna / finishing<input name="color" maxlength="80"></label><label>Grade / mutu<input name="grade" maxlength="80"></label></div><div class="two"><label>Kode<input name="code" maxlength="80"></label><label>Pemasok<input name="supplier" maxlength="80"></label></div><label>Profil potong<select name="profileId"></select></label><label>Catatan<input name="note" maxlength="500"></label><p id="variant-error" role="alert"></p></div>
+    <div class="dialog-actions"><button type="button" class="button button-outline" data-close>Batal</button><button class="button button-primary" type="submit">Simpan varian</button></div></form></dialog>
   <div id="print-area"></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script type="module" src="./src/main.js"></script>
-  <script type="module" src="./src/ui/rab.js"></script>
+  <script type="module" src="./src/ui/profiles.js"></script><script type="module" src="./src/ui/variants.js"></script><script type="module" src="./src/ui/catalog.js"></script><script type="module" src="./src/ui/studio.js"></script><script type="module" src="./src/ui/remnants.js"></script><script type="module" src="./src/ui/rab.js"></script>
 </body>
 </html>

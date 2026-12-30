@@ -1,3 +1,27 @@
+## S3611 — Shop: hapus/edit dari Transaksi tidak lagi merusak stok, HPP, laba, kas, PO (kumulatif di S3610)
+- Penjualan beretur dan pengeluaran dana retur tidak bisa dihapus/diedit dari Transaksi (diarahkan ke riwayat Shop).
+- Hapus pembelian stok mengembalikan HPP rata-rata; hapus pengeluaran penerimaan PO membuka PO lagi.
+- Simpan ulang penjualan lama memakai HPP tersimpan, bukan HPP hari ini.
+- Tidak memperbaiki data yang sudah terlanjur salah. Tes: `tests/s3611-shop-hapus-edit-transaksi.test.js`.
+
+## S3615 — Shop
+- Saran restock tidak lagi menghitung barang yang diretur sebagai penjualan.
+
+## S3612–S3614 — Shop (build 3671)
+- S3612: transaksi penerimaan PO tidak bisa diedit dari halaman Transaksi.
+- S3613: Stok Opname dan Selisih Ledger (hanya baca) di Etalase; gagal simpan = dibatalkan utuh.
+- S3614: biaya PO tidak hilang saat terima ulang; PO lama yang terbuka lagi punya tombol terima.
+
+## UCP 1.0.0-rc.27 — folder ucp/ diperbarui (akumulasi dari rc.11)
+
+- Ekspor/impor katalog; termasuk rc.21–rc.26.
+
+## UCP 1.0.0-rc.20 — folder ucp/ diperbarui dari rc.11
+
+- Baru di UCP: varian material, Simulation Studio dan pustaka simulasi, pustaka sisa, banding skenario. Database UCP naik schema 2 ke 5, data lama utuh (diuji di Chromium 390px).
+- Percobaan ulang optimizer milik salinan lama tetap ada. Tes `ucp-*` 65/65. File KW di luar `ucp/` tidak diubah (kecuali catatan ini), tidak perlu build bundle.
+- Setelah dibuka, database UCP tidak bisa dibuka lagi oleh rc.11: backup dulu dari UCP.
+
 ## UCP-sync 2 — Renov: tombol pembaruan otomatis dari UCP (satu domain)
 
 - Detail proyek menawarkan pembaruan UCP; diterapkan setelah konfirmasi. Impor CSV tetap ada.

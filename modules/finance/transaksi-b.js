@@ -76,6 +76,8 @@ return 'done';
 async function _saveTxInner(){
 // S3291 (T2-06): pertahanan berlapis bila form edit terbuka dari jalur lain.
 if(txEditId&&typeof DebtCashSync!=='undefined'&&typeof DebtCashSync.editBlockMessage==='function'){const _eb=DebtCashSync.editBlockMessage(txEditId);if(_eb){toast(_eb,7000);return;}}
+// S3612: transaksi penerimaan PO tidak boleh diedit (qty diterima, HPP & bukti terima tidak ikut berubah).
+if(txEditId&&(D.transactions||[]).some(t=>t&&t.id===txEditId&&t.shopPurchaseId)){toast('⚠️ Transaksi penerimaan PO tidak bisa diedit. Hapus transaksinya lalu terima ulang barangnya dari Shop.',7000);return;}
 // S2728: hitung ulang panel tautan dari teks kategori/sub TERKINI (blur 150ms bisa belum jalan).
 if(typeof updateTxVehiclePanels==='function')updateTxVehiclePanels();
 evalAmtExpr('txAmt');
@@ -201,6 +203,7 @@ if(existingTx&&existingTx.renovModalContributionId&&typeof RenovModalFlow!=='und
 // S3188: transaksi pinjam Dana Titipan (jalur lama, utang otomatis) tidak boleh dipindah ke akun
 // SELF murni lewat edit -- itu membuka lagi jebakan hitung dobel yang ditutup di titipan-expense-flow.
 if(existingTx&&existingTx.titipanPinjamUtang===true&&String(existingTx.accountId)!==String(accId)&&typeof TitipanExpenseFlow!=='undefined'&&typeof TitipanExpenseFlow.checkPinjamUtangAccount==='function'){const _pjc=TitipanExpenseFlow.checkPinjamUtangAccount(accId);if(!_pjc.ok){toast('⚠️ '+_pjc.reason,7000);return;}}
+if(existingTx&&typeof shopReturnedSaleForTx==='function'&&shopReturnedSaleForTx(existingTx)){toast('⚠️ Penjualan Shop ini sudah punya retur, tidak bisa diedit dari Transaksi. Batalkan dari riwayat Shop bila perlu.',6000);return;}
 // S19 #101: cegah perubahan nominal/akun/tanggal pada DP Shop yang piutangnya
 // sudah lunas sebelum objek transaksi Finance dimutasi.
 if(existingTx&&typeof validateTxShopSalePaidEdit==='function'){
@@ -275,6 +278,7 @@ if(!stillChecked||!panelVisible){
 if(existingTx.stockItems&&existingTx.stockItems.length){
 existingTx.stockItems.forEach(si=>{
 const prevP=D.products.find(p=>p.id===si.productId);
+if(typeof shopUnreceiveHpp==='function')shopUnreceiveHpp(prevP,si.qty,si.landedUnit||si.hargaBeli);
 if(prevP){if(typeof ProductRepository!=='undefined')ProductRepository.mutateStockDelta(prevP,-(si.qty||0));else prevP.stock=Math.max(0,(prevP.stock||0)-(si.qty||0));}
 });
 } else if(existingTx.stockProductId){

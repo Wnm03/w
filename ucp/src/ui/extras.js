@@ -37,15 +37,15 @@ for(const [from,to] of [['#project-select','#rab-project'],['#rab-project','#pro
 loadCut('');
 
 $('#csv-export').onclick=async()=>{
- const [parts,materials,projects]=await Promise.all(['parts','materials','projects'].map(all)),pid=$('#project-select').value;
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([partsToCsv(pid?parts.filter(p=>p.projectId===pid):parts,{materials,projects})],{type:'text/csv'}));a.download='ucp-daftar-potong.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ const [parts,materials,projects,variants]=await Promise.all(['parts','materials','projects','materialVariants'].map(all)),pid=$('#project-select').value;
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([partsToCsv(pid?parts.filter(p=>p.projectId===pid):parts,{materials,projects,variants})],{type:'text/csv'}));a.download='ucp-daftar-potong.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 $('#csv-import').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
  try{
   if(file.size>1024*1024)throw new Error('Ukuran CSV maksimal 1 MB');
-  const [materials,projects,parts]=await Promise.all(['materials','projects','parts'].map(all)),projectId=$('#project-select').value||null;
-  const {add,skipped}=partsFromCsv(await file.text(),{materials,projects,parts,projectId});
+  const [materials,projects,parts,variants]=await Promise.all(['materials','projects','parts','materialVariants'].map(all)),projectId=$('#project-select').value||null;
+  const {add,skipped}=partsFromCsv(await file.text(),{materials,projects,parts,variants,projectId});
   const target=projects.find(p=>p.id===projectId)?.name||'tanpa proyek';
   if(!add.length){note(`Tidak ada part baru. ${skipped} sudah ada.`);return;}
   if(!confirm(`Tambahkan ${add.length} part? Baris tanpa kolom proyek masuk ke: ${target}.${skipped?` ${skipped} baris sama dilewati.`:''}`))return;

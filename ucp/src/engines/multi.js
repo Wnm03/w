@@ -4,7 +4,38 @@ import {optimize1D} from './linear1d.js';
 import {optimizePanel2D,pack,axisKerf} from './panel2d.js';
 // Tebal tidak boleh tercampur: part bertebal hanya memakai stok bertebal sama.
 // `thicknesses` = semua tebal stok material itu (juga saat hanya satu stok dipilih).
+// Varian tidak boleh tercampur: part bervarian hanya memakai stok varian yang sama.
+// `catalog` = semua baris stok material+jenis itu (juga saat hanya satu stok dipilih).
+const variantKey=x=>x.variantId||'';
+export function resolveVariants(parts,catalog){
+ const live=catalog.filter(s=>s.quantity>0),keys=[...new Set((live.length?live:catalog).map(variantKey))];
+ // Part tanpa varian: pakai stok tanpa varian; bila tidak ada, satu-satunya varian yang tersedia.
+ const fallback=keys.includes('')?'':keys.length===1?keys[0]:null;
+ const open=parts.filter(p=>!p.variantId);
+ if(fallback===null&&open.length)throw new Error(`Pilih varian part: stok material ini punya ${keys.length} varian berbeda. Belum dipilih: ${open.map(p=>p.name).join(', ')}`);
+ return parts.map(p=>p.variantId||fallback);
+}
 export function optimizeMulti(kind,input){
+ const {stocks,parts,catalog=stocks}=input;
+ if(!stocks?.length)throw new Error('Stok tidak tersedia');
+ if(![...catalog,...parts].some(x=>x.variantId))return byThickness(kind,input);
+ const keys=resolveVariants(parts,catalog),results=[];
+ for(const key of new Set(keys)){
+  const list=parts.filter((p,i)=>keys[i]===key),pool=stocks.filter(s=>variantKey(s)===key&&s.quantity>0);
+  if(!pool.length){results.push({list,result:null,reason:catalog.some(s=>variantKey(s)===key)?'stock':'varian'});continue;}
+  const thicknesses=[...new Set(catalog.filter(s=>variantKey(s)===key).map(s=>s.thicknessUm).filter(Boolean))];
+  const own=input.cuts?.[key];
+  if(!input.cuts||!Object.keys(input.cuts).length){results.push({list,result:byThickness(kind,{...input,stocks:pool,parts:list,thicknesses})});continue;}
+  // Varian berprofil memakai kerf/trim sendiri; setiap unit mencatat nilai yang dipakai.
+  const set={...input,stocks:pool,parts:list,thicknesses};if(own){delete set.kerfX;delete set.kerfY;Object.assign(set,own);}
+  const result=byThickness(kind,set),{kerf=0,kerfX,kerfY,trim=0}=set,shaped=kind==='2d'&&(kerfX!=null||kerfY!=null)&&list.some(p=>p.shape);
+  const cut={trim,kerf:shaped?Math.max(kerfX??kerf,kerfY??kerf):kerf,...(!shaped&&kind==='2d'&&axisKerf(kerf,kerfX,kerfY))};
+  const field=kind==='1d'?'bars':'sheets';
+  results.push({list,result:{...result,[field]:result[field].map(u=>({...u,stock:{...u.stock,...cut}}))}});
+ }
+ return results.length===1&&results[0].result?results[0].result:merge(kind,input,results);
+}
+function byThickness(kind,input){
  // Bentuk L, lingkaran, dan poligon hanya mengenal satu jarak: pakai yang terbesar agar tidak pernah kurang.
  if(kind==='2d'&&(input.kerfX!=null||input.kerfY!=null)&&input.parts.some(p=>p.shape)){const {kerfX,kerfY,kerf=0,...rest}=input;input={...rest,kerf:Math.max(kerfX??kerf,kerfY??kerf)};}
  const {stocks,parts}=input;
@@ -39,7 +70,7 @@ function merge(kind,{stocks,parts,kerf=0,kerfX,kerfY,trim=0},results){
  const used=sum(numbered,u=>sum(items(u),i=>bar?i.lengthUm:i.area??i.width*i.height)),area=sum(numbered,u=>bar?u.stock.length:u.stock.width*(u.usedUm||u.stock.height));
  const required=sum(parts,p=>p.quantity),metrics={required,placed:required-unplaced.length,unplaced:unplaced.length,estimatedCost:sum(numbered,u=>u.cost),utilization:area?used/area:0};
  const base={status:unplaced.length?'INFEASIBLE':'FEASIBLE',unplaced,version:'0.4.0'};
- return bar?{...base,algorithm:'multi-stock-FFD',bars:numbered,stock:{length:stocks[0].lengthUm,trim,kerf},metrics:{...metrics,stockCount:numbered.length,wasteUm:sum(numbered,u=>u.stock.length-trim-u.usedUm)}}
+ return bar?{...base,algorithm:'multi-stock-FFD',bars:numbered,stock:{length:stocks[0].lengthUm,trim,kerf},metrics:{...metrics,stockCount:numbered.length,wasteUm:sum(numbered,u=>u.stock.length-(u.stock.trim??trim)-u.usedUm)}}
   :{...base,algorithm:'multi-stock-guillotine',sheets:numbered,stock:{width:stocks[0].widthUm,height:stocks[0].lengthUm,trim,kerf,...axisKerf(kerf,kerfX,kerfY)},metrics:{...metrics,sheetCount:numbered.length}};
 }
 // Isi satu batang sepadat mungkin (pencarian cabang-batas, dibatasi jumlah langkah).
@@ -65,7 +96,7 @@ function restarts(kind,{stocks,parts,kerf,kerfX,kerfY,trim,roll},best){
  const bar=kind==='1d',count=parts.reduce((n,p)=>n+p.quantity,0),[s]=stocks;
  if(stocks.length!==1||roll||count>(bar?600:150)||best.units.length<2||[...best.left.values()].some(n=>n>0)||parts.some(p=>p.shape))return null;
  let seed=1,found=null,limit=best.units.length;const random=()=>(seed=(seed*16807)%2147483647)/2147483647;
- const tag={stockId:s.id,stockName:s.name,cost:s.cost||0,...(s.thicknessUm&&{thicknessUm:s.thicknessUm})};
+ const tag={stockId:s.id,stockName:s.name,cost:s.cost||0,...(s.thicknessUm&&{thicknessUm:s.thicknessUm}),...(s.variantId&&{variantId:s.variantId})};
  for(let j=0;j<200;j++){
   if(bar){
    const items=parts.flatMap(p=>Array.from({length:p.quantity},(_,i)=>({partId:p.id,name:p.name,lengthUm:p.lengthUm,instance:i+1}))).map(x=>[x.lengthUm*(0.5+random()),x]).sort((a,b)=>b[0]-a[0]),bars=[];
@@ -97,7 +128,7 @@ function nest(kind,{stocks,parts,kerf=0,kerfX,kerfY,trim=0,roll=false}){
    let best,at;pool.forEach((s,i)=>{if(!have[i])return;const c=one(s,list,alt);if(c&&(!best||(!!s.remnant>!!best.s.remnant)||(!!s.remnant===!!best.s.remnant&&(c.fill>best.fill||c.fill===best.fill&&size(s)<size(best.s))))){best=c;at=i;}});
    if(!best)break;
    have[at]--;for(const i of best.items)left.set(i.partId,left.get(i.partId)-1);
-   const s=best.s;units.push({...best.unit,id:`${bar?'bar':'sheet'}-${units.length+1}`,stockId:s.id,stockName:s.name,cost:s.cost||0,...(s.thicknessUm&&{thicknessUm:s.thicknessUm}),stock:bar?{length:s.lengthUm}:{width:s.widthUm,height:s.lengthUm,trim}});
+   const s=best.s;units.push({...best.unit,id:`${bar?'bar':'sheet'}-${units.length+1}`,stockId:s.id,stockName:s.name,cost:s.cost||0,...(s.variantId&&{variantId:s.variantId}),...(s.thicknessUm&&{thicknessUm:s.thicknessUm}),stock:bar?{length:s.lengthUm}:{width:s.widthUm,height:s.lengthUm,trim}});
   }
   const amount=u=>(bar?u.items:u.placements).reduce((m,i)=>m+(bar?i.lengthUm:i.area??i.width*i.height),0),extent=u=>bar?u.stock.length:u.stock.width*u.stock.height,old=new Set(pool.filter(s=>s.remnant).map(s=>s.id));
   // fresh = ukuran stok utuh yang dibuka, reuse = isi yang masuk ke sisa potongan.
@@ -125,12 +156,12 @@ export function purchaseNeeds(kind,input){
  const {stocks,parts}=input,owned=stocks.filter(s=>s.quantity>0);
  const thicknesses=[...new Set(stocks.map(s=>s.thicknessUm).filter(Boolean))];
  const lack=(list,unplaced)=>list.map(p=>({...p,quantity:unplaced.filter(u=>u.partId===p.id).length})).filter(p=>p.quantity);
- const rest=owned.length?lack(parts,optimizeMulti(kind,{...input,stocks:owned,thicknesses}).unplaced):parts;
+ const catalog=stocks,rest=owned.length?lack(parts,optimizeMulti(kind,{...input,stocks:owned,thicknesses,catalog}).unplaced):parts;
  if(!rest.length)return {buy:[],unmet:[]};
  const total=rest.reduce((n,p)=>n+p.quantity,0),shop=stocks.filter(s=>!s.remnant).map(s=>({...s,quantity:total}));
  if(!shop.length)return {buy:[],unmet:rest.map(p=>({name:p.name,quantity:p.quantity,reason:'ukuran'}))};
- const r=optimizeMulti(kind,{...input,stocks:shop,parts:rest,thicknesses}),count=new Map();
+ const r=optimizeMulti(kind,{...input,stocks:shop,parts:rest,thicknesses,catalog}),count=new Map();
  for(const u of r.bars||r.sheets)count.set(u.stockId,(count.get(u.stockId)||0)+1);
- const buy=[...count].map(([id,quantity])=>{const s=shop.find(x=>x.id===id);return {lengthUm:s.lengthUm,widthUm:s.widthUm??null,thicknessUm:s.thicknessUm??null,quantity,cost:s.cost||0};});
+ const buy=[...count].map(([id,quantity])=>{const s=shop.find(x=>x.id===id);return {lengthUm:s.lengthUm,widthUm:s.widthUm??null,thicknessUm:s.thicknessUm??null,quantity,cost:s.cost||0,...(s.variantId&&{variantId:s.variantId})};});
  return {buy,unmet:lack(rest,r.unplaced).map(p=>({name:p.name,quantity:p.quantity,reason:r.unplaced.find(u=>u.partId===p.id).reason}))};
 }

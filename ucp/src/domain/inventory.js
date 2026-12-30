@@ -1,10 +1,11 @@
 // Sisa potongan, rincian biaya, dan penerapan hasil ke stok.
+import {cutOf} from './cutting-profile.js';
 const units=r=>r.bars||r.sheets||[];
 // Daftar tebal (µm) yang dimiliki stok satu material dan jenis; stok tanpa tebal tidak dihitung.
 export const thicknessesOf=(stocks,materialId,panel)=>[...new Set(stocks.filter(s=>s.materialId===materialId&&Boolean(s.widthUm)===panel&&s.thicknessUm).map(s=>s.thicknessUm))].sort((a,b)=>a-b);
 // Ukuran per unit: total, part, ruang bebas (calon sisa), dan kerf.
 function measure(result,u){
- const {trim=0,kerf=0}=result.stock;
+ const {trim,kerf=0}=cutOf(result.stock,u);
  if(u.items){const L=u.stock.length,free=Math.max(0,L-trim-u.usedUm-kerf),used=u.items.reduce((n,i)=>n+i.lengthUm,0);return {total:L,used,kerf:L-trim-used-free,free:free?[{lengthUm:free,widthUm:null}]:[]};}
  const {width:W,height:H}=u.stock,used=u.placements.reduce((n,p)=>n+(p.area??p.width*p.height),0),rects=u.offcuts||[],freeArea=rects.reduce((n,f)=>n+f.w*f.h,0);
  return {total:W*H,used,kerf:u.offcuts&&!u.strip?(W-2*trim)*(H-2*trim)-used-freeArea:0,free:rects.map(f=>({lengthUm:f.h,widthUm:f.w}))};
@@ -45,20 +46,21 @@ const release=s=>{if(!s.reservedQty){delete s.reservedQty;delete s.reservedProje
 export function applyPlan(plan,stocks,minUm,makeId,now=new Date().toISOString()){
  if(!plan)throw new Error('Simpan hasil terlebih dahulu');
  if(plan.applied)throw new Error('Hasil ini sudah diterapkan');
+ if(plan.fromSimulation)throw new Error('Job dari simulasi: untuk mengurangi stok, isi Persediaan lalu hitung ulang proyek.');
  const changed=new Map(),added=[],used=new Map(),list=units(plan.result);
  minUm=minFor(plan.result,minUm);
  if(!list.length||list.some(u=>!u.stockId))throw new Error('Hasil lama tidak bisa diterapkan. Jalankan optimasi ulang.');
  for(const u of list){
   const s=changed.get(u.stockId)||{...stocks.find(x=>x.id===u.stockId)};
   const same=u.items?s.lengthUm===u.stock.length&&!s.widthUm:s.lengthUm===u.stock.height&&s.widthUm===u.stock.width;
-  if(!s.id||!same||u.thicknessUm&&s.thicknessUm!==u.thicknessUm)throw new Error('Stok sudah berubah atau dihapus. Jalankan optimasi ulang.');
+  if(!s.id||!same||u.variantId&&s.variantId!==u.variantId||u.thicknessUm&&s.thicknessUm!==u.thicknessUm)throw new Error('Stok sudah berubah atau dihapus. Jalankan optimasi ulang.');
   if(s.quantity<1)throw new Error(`Jumlah stok "${s.name}" tidak cukup`);
   if(s.quantity-heldBy(s,plan.projectId)<1)throw new Error(`Stok "${s.name}" dicadangkan untuk proyek lain. Jalankan optimasi ulang.`);
   const own=Boolean(s.reservedQty)&&s.reservedProjectId===plan.projectId;if(own){s.reservedQty--;release(s);}
   s.quantity--;changed.set(s.id,s);
   const entry=used.get(s.id)||{stockId:s.id,name:s.name,quantity:0};entry.quantity++;if(own)entry.reserved=(entry.reserved||0)+1;used.set(s.id,entry);
   const m=measure(plan.result,u);
-  for(const f of m.free.filter(f=>usable(f,minUm)))added.push({id:makeId(),materialId:s.materialId,name:s.remnant?s.name:`Sisa ${s.name}`,...f,thicknessUm:s.thicknessUm??null,quantity:1,cost:Math.round((u.cost||0)*area(f)/m.total),remnant:true,fromPlanId:plan.id,...(s.lot&&{lot:s.lot}),...(s.supplier&&{supplier:s.supplier})});
+  for(const f of m.free.filter(f=>usable(f,minUm)))added.push({id:makeId(),materialId:s.materialId,name:s.remnant?s.name:`Sisa ${s.name}`,...f,thicknessUm:s.thicknessUm??null,quantity:1,cost:Math.round((u.cost||0)*area(f)/m.total),remnant:true,fromPlanId:plan.id,...(s.variantId&&{variantId:s.variantId}),...(s.lot&&{lot:s.lot}),...(s.supplier&&{supplier:s.supplier})});
  }
  return {stocks:[...changed.values(),...added],plan:{...plan,applied:{at:now,used:[...used.values()],added:added.map(({name,lengthUm,widthUm})=>({name,lengthUm,widthUm}))}}};
 }
@@ -103,3 +105,21 @@ export function approvePlan(plan,plans,now=new Date().toISOString()){
  const ids=partIds(plan),dropped=plans.filter(x=>x.id!==plan.id&&x.approved&&sameGroup(x,plan)&&[...partIds(x)].some(i=>ids.has(i))).map(({approved,...rest})=>rest);
  return [{...plan,approved:{at:now}},...dropped];
 }
+
+// Checklist potong per batang/lembar, hanya untuk job yang memakai stok Persediaan (bukan simulasi).
+export function cutChecklist(plan){
+ const list=plan&&!plan.fromSimulation?units(plan.result):[];
+ if(!list.length||list.some(u=>!u.stockId))return null;
+ const done=new Set(plan.cutDone||[]);
+ return list.map((u,i)=>{const count=new Map();for(const x of u.items||u.placements)count.set(x.name,(count.get(x.name)||0)+1);
+  return {id:u.id,done:done.has(u.id),at:done.has(u.id)?plan.cutAt?.[u.id]??null:null,label:`${u.items?'Batang':'Lembar'} ${i+1} · ${u.stockName||''} · ${[...count].map(([n,q])=>`${n} ×${q}`).join(', ')}`};});
+}
+// id = satu id atau daftar id. Tanggal centang pertama dipertahankan.
+export function markCut(plan,id,done,now=new Date().toISOString()){
+ const ids=[].concat(id),at={...plan.cutAt};
+ for(const x of ids)if(done)at[x]??=now;else delete at[x];
+ return {...plan,cutDone:[...(plan.cutDone||[]).filter(x=>!ids.includes(x)),...(done?ids:[])],cutAt:at};
+}
+// Material yang sudah dicentang dipotong tetapi stoknya belum dikurangi.
+export const cutNotApplied=(plans,projectId)=>[...new Set(plans.filter(x=>x.projectId===projectId&&!x.applied&&cutChecklist(x)?.some(r=>r.done)).map(x=>x.materialName))];
+export const cutProgress=plan=>{const rows=cutChecklist(plan);return rows?`dipotong ${rows.filter(r=>r.done).length}/${rows.length}`:'';};

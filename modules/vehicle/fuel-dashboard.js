@@ -180,6 +180,7 @@ _body(vid, vehicles, summary) {
       <button class="btn btn-ghost btn-sm" data-action="FuelDashboard.exportVehicleHTML" data-args="${escapeHtml(JSON.stringify([vid]))}" aria-label="Export Fuel Dashboard kendaraan ini"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg> Export HTML</button>
       <button class="btn btn-ghost btn-sm" data-action="FuelDashboard.exportVehicleJSON" data-args="${escapeHtml(JSON.stringify([vid]))}" aria-label="Export JSON Fuel Dashboard kendaraan ini"><svg class="ico" aria-hidden="true"><use href="#i-doc"/></svg> JSON</button>
     </div>
+    <button class="btn btn-ghost btn-sm btn-full" style="margin-top:8px" data-action="VehicleRecordExport.exportJSON" data-args="${escapeHtml(JSON.stringify([vid]))}" aria-label="Unduh arsip riwayat lengkap kendaraan ini"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg> Arsip kendaraan</button>
   `;
 },
 
@@ -336,3 +337,102 @@ exportVehicleHTML(vehicleId) {
 // akan pernah berfungsi meski test lolos (test memanggil fungsi langsung,
 // bukan lewat jalur klik data-action yang sesungguhnya).
 if (typeof FuelDashboard !== 'undefined') window.FuelDashboard = FuelDashboard;
+
+// Arsip riwayat per kendaraan (JSON). Read-only: tidak menulis D maupun storage.
+// Hanya record dengan vehicleId yang sama persis; tanpa vehicleId dikecualikan dan dihitung.
+const VehicleRecordExport={
+  SCHEMA:'kw-vehicle-records',
+  VERSION:1,
+  GROUPS:['servisLogs','bbmLogs','kmLogs','jalanLogs','serviceReminderPackages','serviceAuditGroups'],
+  build(vehicleId){
+    if(!vehicleId||typeof D==='undefined'||!D||!Array.isArray(D.vehicles))return null;
+    const veh=D.vehicles.find((v)=>v&&v.id===vehicleId);
+    if(!veh)return null;
+    const records={},counts={},excludedWithoutVehicleId={};
+    this.GROUPS.forEach((key)=>{
+      const all=Array.isArray(D[key])?D[key]:[];
+      records[key]=all.filter((r)=>r&&r.vehicleId===vehicleId);
+      counts[key]=records[key].length;
+      excludedWithoutVehicleId[key]=all.filter((r)=>r&&(r.vehicleId===undefined||r.vehicleId===null||r.vehicleId==='')).length;
+    });
+    return {schema:this.SCHEMA,version:this.VERSION,exportedAt:new Date().toISOString(),vehicle:veh,counts,excludedWithoutVehicleId,records};
+  },
+  exportJSON(vehicleId){
+    const fail=(reason)=>{if(typeof toast==='function')toast('⚠️ '+reason);return {ok:false,reason};};
+    let data,text;
+    try{
+      data=this.build(vehicleId);
+      if(!data)return fail('Kendaraan tidak ditemukan, arsip dibatalkan');
+      text=JSON.stringify(data,null,2);
+      data=JSON.parse(text); // salinan lepas dari D
+    }catch(_e){return fail('Arsip gagal dibuat, tidak ada berkas diunduh');}
+    const fname='arsip-kendaraan-'+FuelDashboard._slug(data.vehicle.name)+'-'+FuelDashboard._dateTag()+'.json';
+    if(!FuelDashboard._downloadFile(fname,text,'application/json'))return fail('Unduhan arsip gagal');
+    if(typeof toast==='function')toast('✅ Arsip kendaraan diunduh');
+    return {ok:true,filename:fname,data};
+  },
+};
+if(typeof window!=='undefined')window.VehicleRecordExport=VehicleRecordExport;
+
+// Statistik biaya servis + BBM per kendaraan. Read-only, tanpa pajak (itu rencana, bukan pembayaran).
+const VehicleCostStats={
+  build(vehicleId,today){
+    if(!vehicleId||typeof D==='undefined'||!D)return null;
+    const own=(k)=>(Array.isArray(D[k])?D[k]:[]).filter((r)=>r&&r.vehicleId===vehicleId);
+    const servis=own('servisLogs'),bbm=own('bbmLogs');
+    const cost=(r)=>{const n=Number(r.cost);return Number.isFinite(n)&&n>0?n:0;};
+    const sum=(a)=>a.reduce((s,r)=>s+cost(r),0);
+    const now=today||new Date().toISOString().slice(0,10);
+    const since=(Number(now.slice(0,4))-1)+now.slice(4);
+    const all=servis.concat(bbm),paid=all.filter((r)=>cost(r)>0);
+    const months=paid.map((r)=>String(r.date||'').slice(0,7)).filter((m)=>/^\d{4}-\d{2}$/.test(m)).sort();
+    const idx=(m)=>Number(m.slice(0,4))*12+Number(m.slice(5,7));
+    const span=months.length?idx(months[months.length-1])-idx(months[0])+1:0;
+    const kms=all.concat(own('kmLogs')).map((r)=>Number(r.km)).filter((n)=>Number.isFinite(n)&&n>0);
+    const km=kms.length>1?Math.max(...kms)-Math.min(...kms):0;
+    const total=sum(all);
+    return {servis:sum(servis),bbm:sum(bbm),total,last12:sum(all.filter((r)=>r.date>since&&r.date<=now)),
+      months:span,perMonth:span?Math.round(total/span):null,km,
+      perKm:km>=100&&sum(servis)>0&&sum(bbm)>0?Math.round(total/km):null,noCost:all.length-paid.length};
+  },
+  html(s){
+    const rp=(n)=>'Rp '+Math.round(n).toLocaleString('id-ID');
+    const row=(a,b)=>`<div style="display:flex;justify-content:space-between;gap:8px"><span>${a}</span><b>${b}</b></div>`;
+    return row('Total servis',rp(s.servis))+row('Total BBM',rp(s.bbm))+row('Total',rp(s.total))
+      +row('12 bulan terakhir',rp(s.last12))
+      +row('Rata-rata per bulan',s.perMonth===null?'Data belum cukup':rp(s.perMonth))
+      +row('Perkiraan per km',s.perKm===null?'Data belum cukup':rp(s.perKm))
+      +`<small>Dari catatan ${s.months} bulan, rentang odometer ${s.km.toLocaleString('id-ID')} km. ${s.noCost} catatan tanpa biaya tidak terhitung. Pajak tidak termasuk.</small>`;
+  },
+  toggle(vehicleId){
+    const el=document.getElementById('vcs-'+vehicleId);
+    if(!el)return;
+    el.hidden=!el.hidden;
+    if(el.hidden)return;
+    const s=this.build(vehicleId);
+    el.innerHTML=s?this.html(s):'';
+  },
+};
+if(typeof window!=='undefined')window.VehicleCostStats=VehicleCostStats;
+
+// Peran keluarga per kendaraan: catatan teks saja, bukan akun atau hak akses.
+const VEH_FAMILY_FIELDS=[['pemilikNama','vehPemilikNama','Pemilik'],['pengguna','vehPengguna','Pengguna'],['pengemudi','vehPengemudi','Pengemudi'],['penanggungBiaya','vehPenanggungBiaya','Penanggung biaya']];
+function _syncVehFamilyFields(v){
+const anchor=document.getElementById('vehJenisFieldsWrap');
+if(!document.getElementById('vehPemilikNama')){
+if(!anchor||typeof anchor.insertAdjacentHTML!=='function')return;
+anchor.insertAdjacentHTML('afterend',VEH_FAMILY_FIELDS.map(([,id,label])=>'<div class="fg"><label class="fl" for="'+id+'">'+label+' (opsional)</label><input class="fi" id="'+id+'" maxlength="40"></div>').join(''));
+}
+VEH_FAMILY_FIELDS.forEach(([key,id])=>{const el=document.getElementById(id);if(el)el.value=(v&&v[key])||'';});
+}
+function _applyVehFamily(target){
+VEH_FAMILY_FIELDS.forEach(([key,id])=>{
+const el=document.getElementById(id);
+if(!el)return;
+const val=String(el.value||'').trim().slice(0,40);
+if(val)target[key]=val;else delete target[key];
+});
+}
+function vehFamilyText(v){
+return VEH_FAMILY_FIELDS.filter(([key])=>v&&v[key]).map(([key,,label])=>'<div class="u-fs10 u-t2">'+label+': '+escapeHtml(v[key])+'</div>').join('');
+}

@@ -1,5 +1,8 @@
+import {isValidProfile} from '../domain/cutting-profile.js';
+import {checkVariantLinks} from '../domain/variants.js';
+import {isValidSimulation} from '../domain/simulation.js';
 import {SCHEMA_VERSION as VERSION,migratePart,migrateBackup} from '../domain/migrate.js';
-const DB='ucp-local',STORES=['projects','materials','stocks','parts','plans'];
+const DB='ucp-local',STORES=['projects','materials','stocks','parts','plans','cuttingProfiles','materialVariants','simulations'];
 export function openDb(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB,VERSION);req.onupgradeneeded=event=>{const db=req.result;for(const s of STORES)if(!db.objectStoreNames.contains(s))db.createObjectStore(s,{keyPath:'id'});if(event.oldVersion===1){req.transaction.objectStore('parts').openCursor().onsuccess=e=>{const c=e.target.result;if(c){c.update(migratePart(c.value));c.continue();}};}};req.onsuccess=()=>{req.result.onversionchange=()=>req.result.close();resolve(req.result);};req.onblocked=()=>reject(new Error('Tutup tab UCP lain, lalu muat ulang'));req.onerror=()=>reject(req.error);});}
 export async function all(store){const db=await openDb();return new Promise((resolve,reject)=>{const tx=db.transaction(store,'readonly'),r=tx.objectStore(store).getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);tx.oncomplete=()=>db.close();tx.onerror=()=>db.close();});}
 // Tandai ada perubahan yang belum dibackup (diabaikan di luar browser).
@@ -8,6 +11,8 @@ export const markBackedUp=()=>mark(false);
 export async function putMany(data){const db=await openDb(),names=Object.keys(data);return new Promise((resolve,reject)=>{const tx=db.transaction(names,'readwrite');tx.oncomplete=()=>{db.close();mark(true);resolve();};tx.onabort=()=>{db.close();reject(tx.error||new Error('Transaksi penyimpanan dibatalkan'));};try{for(const s of names)for(const row of data[s])tx.objectStore(s).put(row);}catch(err){tx.abort();reject(err);}});}
 export async function put(store,value){const db=await openDb();return new Promise((resolve,reject)=>{const tx=db.transaction(store,'readwrite');tx.objectStore(store).put(value);tx.oncomplete=()=>{db.close();mark(true);resolve(value);};tx.onerror=()=>{db.close();reject(tx.error);};tx.onabort=()=>{db.close();reject(tx.error||new Error('Transaksi penyimpanan dibatalkan'));};});}
 export async function remove(store,id){const db=await openDb();return new Promise((resolve,reject)=>{const tx=db.transaction(store,'readwrite');tx.objectStore(store).delete(id);tx.oncomplete=()=>{db.close();mark(true);resolve();};tx.onerror=()=>{db.close();reject(tx.error);};tx.onabort=()=>{db.close();reject(tx.error||new Error('Transaksi penghapusan dibatalkan'));};});}
+// Beberapa tulis/hapus lintas store dalam satu transaksi.
+export async function change({puts={},dels={}}){const db=await openDb(),names=[...new Set([...Object.keys(puts),...Object.keys(dels)])];return new Promise((resolve,reject)=>{const tx=db.transaction(names,'readwrite');tx.oncomplete=()=>{db.close();mark(true);resolve();};tx.onabort=()=>{db.close();reject(tx.error||new Error('Transaksi penyimpanan dibatalkan'));};try{for(const [s,rows] of Object.entries(puts))for(const row of rows)tx.objectStore(s).put(row);for(const [s,ids] of Object.entries(dels))for(const id of ids)tx.objectStore(s).delete(id);}catch(err){tx.abort();reject(err);}});}
 export async function backup(){const data={format:'UCP-BACKUP',schemaVersion:VERSION,createdAt:new Date().toISOString(),stores:{}};for(const s of STORES)data.stores[s]=await all(s);return data;}
 // Nilai yang dipakai mesin optimasi harus angka yang masuk akal.
 const size=v=>Number.isSafeInteger(v)&&v>0,optional=v=>v===null||v===undefined||size(v),count=(v,min)=>Number.isSafeInteger(v)&&v>=min;
@@ -35,6 +40,9 @@ export async function restore(data){
  validateBackup(data);
  validateValues(data);
  validatePlans(data.stores);
+ data.stores.cuttingProfiles.forEach((row,i)=>{if(!isValidProfile(row))throw new Error(`Data profil potong ke-${i+1} tidak valid`);});
+ checkVariantLinks(data.stores);
+ data.stores.simulations.forEach((row,i)=>{if(!isValidSimulation(row))throw new Error(`Data simulasi ke-${i+1} tidak valid`);});
  const db=await openDb();try{await new Promise((resolve,reject)=>{let tx;try{tx=db.transaction(STORES,'readwrite');}catch(err){reject(err);return;}tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Restore gagal'));tx.onabort=()=>reject(tx.error||new Error('Restore dibatalkan'));// Lemparan sinkron harus membatalkan transaksi, kalau tidak clear() ikut tersimpan.
   try{for(const s of STORES){const os=tx.objectStore(s);os.clear();for(const row of data.stores[s])os.put(row);}}catch(err){tx.abort();reject(err);}});}finally{db.close();}
 }

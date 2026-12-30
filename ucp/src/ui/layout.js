@@ -1,3 +1,4 @@
+import {cutOf} from '../domain/cutting-profile.js';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mm=um=>new Intl.NumberFormat('id-ID',{maximumFractionDigits:2}).format(um/1000);
 const size=(w,h)=>`${mm(w)} × ${mm(h)} mm`;
@@ -31,11 +32,11 @@ function unplacedHtml(unplaced,dim){
 
 // Satu gambar berskala per batang; trim digambar di awal batang.
 export function linearHtml({bars=[],unplaced=[],stock},max=MAX_SHEETS){
- const {trim,kerf}=stock,u=v=>v/1000;
+ const u=v=>v/1000;
  // Batang dengan susunan sama digambar sekali.
- const groups=[];bars.forEach((bar,i)=>{const key=JSON.stringify([bar.stockName,bar.thicknessUm,bar.stock?.length,bar.items.map(p=>[p.name,p.lengthUm])]),last=groups.at(-1);if(max!==Infinity&&last&&last.key===key)last.to=i+1;else groups.push({key,bar,from:i+1,to:i+1});});
+ const groups=[];bars.forEach((bar,i)=>{const key=JSON.stringify([bar.stockName,bar.thicknessUm,bar.stock,bar.items.map(p=>[p.name,p.lengthUm])]),last=groups.at(-1);if(max!==Infinity&&last&&last.key===key)last.to=i+1;else groups.push({key,bar,from:i+1,to:i+1});});
  const drawn=groups.slice(0,max).map(({bar,from,to})=>{
-  let x=trim;const L=bar.stock?.length??stock.length;
+  const {trim,kerf}=cutOf(stock,bar);let x=trim;const L=bar.stock?.length??stock.length;
   const rects=bar.items.map((p,i)=>{if(i)x+=kerf;const at=x;x+=p.lengthUm;return `<rect class="cut-part" x="${u(at)}" y="0" width="${u(p.lengthUm)}" height="${u(L)/14}"><title>${i+1}. ${esc(p.name)}</title></rect>${u(p.lengthUm)>=u(L)/10?`<text class="cut-no" x="${u(at+p.lengthUm/2)}" y="${u(L)/22}" font-size="${u(L)/36}">${mm(p.lengthUm)}</text>`:u(p.lengthUm)>=u(L)/40?`<text class="cut-no" x="${u(at+p.lengthUm/2)}" y="${u(L)/22}" font-size="${u(L)/48}">${i+1}</text>`:''}`;}).join('');
   const list=bar.items.map(p=>`<li>${esc(p.name)}: ${mm(p.lengthUm)} mm</li>`).join('');
   return `<figure class="cut-sheet cut-bar"><figcaption>Batang ${from}${to>from?`–${to} (${to-from+1}×)`:''}${bar.stockName?' · '+esc(bar.stockName):''}${bar.thicknessUm?' · tebal '+mm(bar.thicknessUm)+' mm':''}, ${mm(L)} mm, sisa ${mm(barLeft(L,bar.usedUm,trim,kerf))} mm</figcaption><svg viewBox="0 0 ${u(L)} ${u(L)/14}" role="img" aria-label="Potongan batang ${from}"><rect class="cut-stock" width="${u(L)}" height="${u(L)/14}"/>${rects}</svg><ol>${list}</ol></figure>`;

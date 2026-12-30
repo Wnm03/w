@@ -128,7 +128,8 @@ const BusinessFlowPresenterInventoryMixin = {
     };
     let financeStage=false;
     try {
-      const movementKey = `po-receive:${purchase.id}:${already + receiveQty}`;
+      const rev = purchase.revertRev ? `:r${purchase.revertRev}` : '';
+      const movementKey = `po-receive:${purchase.id}:${already + receiveQty}${rev}`;
       const hppSnap = typeof ShopHPP !== 'undefined' ? ShopHPP.before(product) : null;
       const r = (typeof ProductRepository !== 'undefined')
         ? ProductRepository.mutateStockDelta(product, receiveQty, {source:'purchase-receiving',reason:'PO barang diterima',refType:'purchaseOrder',refId:purchase.id,idempotencyKey:movementKey})
@@ -155,7 +156,7 @@ const BusinessFlowPresenterInventoryMixin = {
       const receipt = {id:'por_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),qty:receiveQty,unitCost:receiptUnitCost,amount:receiptAmount,date:purchase.receivedDate,ledgerId:r.ledger&&r.ledger.entry?r.ledger.entry.id:null};
       purchase.receipts.push(receipt);
       if (expenseAmount > 0) {
-        const txKey = `po-cost:${purchase.id}:${purchase.receivedQty}`;
+        const txKey = `po-cost:${purchase.id}:${purchase.receivedQty}${rev}`;
         if (!(Array.isArray(D.transactions)?D.transactions:[]).some(t => t && t.shopPurchaseId === purchase.id && t.shopPurchaseReceiptKey === txKey)) {
           const _poTx={id:'tx_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),type:'expense',amount:expenseAmount,category:'Bisnis',subcategory:'Cobek',accountId:resolvedAccountId,payMethod:'tunai',note:`Penerimaan PO ${product.name||purchase.productId} x${receiveQty} (modal shop)`,date:(typeof todayStr==='function'?todayStr():(()=>{const n=new Date();return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');})()),stockProductId:product.id,stockQty:receiveQty,shopPurchaseId:purchase.id,shopPurchaseReceiptKey:txKey};
           financeStage=true;
@@ -447,9 +448,12 @@ const BusinessFlowPresenterInventoryMixin = {
       const statusLabel = p.status === 'RECEIVED'
         ? `✅ Diterima${p.receivedDate ? ' ' + esc(new Date(p.receivedDate).toLocaleDateString('id-ID')) : ''}`
         : p.status === 'PARTIAL' ? `⏳ Diterima sebagian (${Number(p.receivedQty)||0}/${Number(p.qty)||0})` : '🧾 Dipesan (belum diterima)';
+      // S3614: PO lama yang terbuka lagi (penerimaannya dibatalkan) tetap bisa diterima; PO terbaru sudah punya tombol di kotak atas.
+      const reopened = p.revertRev && p.status !== 'RECEIVED' && p !== this._latestPurchaseForProduct(productId)
+        ? `<button type="button" class="btn btn-sm u-mt6" data-action="BusinessFlowPresenter.clickReceivePurchaseOrder" data-args='["${esc(p.id)}","${esc(productId)}"]'>✅ Terima Barang di Magelang</button>` : '';
       return `<div class="setting-item" style="padding:6px 0">
         <div class="setting-label" style="font-weight:600">${p.qty} pcs <span style="font-weight:400;color:var(--text2);font-size:11px">— dipesan ${esc(tglPesan)}</span></div>
-        <div class="setting-sub">${statusLabel}${p.quoteId ? ` · Quote ${esc(p.quoteId)} · Total ${typeof fmtFull==='function'?fmtFull(p.orderedTotalCost||0):('Rp '+Math.round(p.orderedTotalCost||0))}${p.costRoundingDelta?` · Pembulatan HPP ${esc(p.costRoundingDelta)} Rp`:''}` : ''}</div>
+        <div class="setting-sub">${statusLabel}${p.quoteId ? ` · Quote ${esc(p.quoteId)} · Total ${typeof fmtFull==='function'?fmtFull(p.orderedTotalCost||0):('Rp '+Math.round(p.orderedTotalCost||0))}${p.costRoundingDelta?` · Pembulatan HPP ${esc(p.costRoundingDelta)} Rp`:''}` : ''}</div>${reopened}
       </div>`;
     }).join('');
     el.innerHTML = `<div style="font-size:11px;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin:10px 0 4px">📋 Riwayat Purchase Order (${list.length})</div>${rows}`;

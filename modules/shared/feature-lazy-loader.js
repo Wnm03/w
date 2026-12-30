@@ -249,6 +249,8 @@ const SHOP_FEATURE_SCRIPTS = [
   'modules/shop/generic/inventory-service.js',
   'modules/shop/shop-inventory-ledger.js',
   'modules/shop/generic/product-repository.js',
+  'modules/shop/shop-sot-governance.js', // S3613: mesin opname
+  'modules/shop/shop-opname.js',
   'modules/shop/delivery-plan-ui.js',
   'modules/shop/shop-business-engine-presenter.js',
   'modules/shop/trip-presenter.js',

@@ -12,7 +12,8 @@ for(const [key,v,max,label] of [['endAllowUm',endAllowMm,1000,'End allowance'],[
 if(String(edgingPrice).trim()!==''){const n=Number(edgingPrice);if(!Number.isFinite(n)||n<0)throw new Error('Harga edging harus 0 atau lebih');m.edgingPrice=n;}
 for(const [key,v] of Object.entries({grade,edging,code,supplier,shape,section}))if(String(v).trim())m[key]=String(v).trim().slice(0,80);
 return m;}
-export function makeStock(data){const [d,extra]=fromUnit(data);return {...stockFields(d),...extra,...trace(d)};}
+export function makeStock(data){const [d,extra]=fromUnit(data);return {...stockFields(d),...extra,...trace(d),...link(d)};}
+const link=({variantId})=>variantId?{variantId:String(variantId)}:{};
 // Lot, pemasok, dan reservasi (opsional). Reservasi: sejumlah unit hanya untuk satu proyek.
 function trace({lot='',supplier='',reservedProjectId='',reservedQty='',quantity=1}){const out={};for(const [key,v] of Object.entries({lot,supplier}))if(String(v).trim())out[key]=String(v).trim().slice(0,80);
  const text=String(reservedQty).trim();if(!reservedProjectId){if(text!==''&&Number(text)!==0)throw new Error('Pilih proyek untuk unit yang dicadangkan');return out;}
@@ -28,7 +29,7 @@ const [w,h]=[0,1].map(i=>Math.max(...points.map(q=>q[i])));const t=data.thicknes
 export function makePart(data){if(data.shape==='polygon')return polygonPart(data);const circle=data.shape==='circle',[d,extra]=fromUnit(circle?{...data,widthMm:data.lengthMm,grain:''}:data);const part={...partFields(d),...extra,...(circle&&{shape:'circle'})};
 if(data.shape==='L'){const nl=mmToUm(Number(d.notchLengthMm)),nw=mmToUm(Number(d.notchWidthMm));if(!part.widthUm||nl>=part.lengthUm||nw>=part.widthUm)throw new Error('Potongan sudut L harus lebih kecil dari panjang dan lebar');Object.assign(part,{shape:'L',notchLengthUm:nl,notchWidthUm:nw});}
 return part;}
-function partFields({materialId,name,lengthMm,widthMm,quantity=1,allowRotate=true,projectId=null,grain='',thicknessMm=''}){if(!['','length','width'].includes(grain))throw new Error('Arah serat tidak valid');if(!materialId)throw new Error('Material wajib dipilih');if(!Number.isInteger(quantity)||quantity<1)throw new Error('Jumlah part minimal 1');return {id:id(),materialId,name:String(name||'Part').trim(),lengthUm:mmToUm(Number(lengthMm)),widthUm:widthMm?mmToUm(Number(widthMm)):null,quantity,allowRotate:Boolean(allowRotate),projectId:projectId||null,...(grain&&{grain}),...(thicknessMm!==''&&thicknessMm!=null&&{thicknessUm:mmToUm(Number(thicknessMm))})};}
+function partFields({materialId,name,lengthMm,widthMm,quantity=1,allowRotate=true,projectId=null,grain='',thicknessMm='',variantId=''}){if(!['','length','width'].includes(grain))throw new Error('Arah serat tidak valid');if(!materialId)throw new Error('Material wajib dipilih');if(!Number.isInteger(quantity)||quantity<1)throw new Error('Jumlah part minimal 1');return {id:id(),materialId,name:String(name||'Part').trim(),lengthUm:mmToUm(Number(lengthMm)),widthUm:widthMm?mmToUm(Number(widthMm)):null,quantity,allowRotate:Boolean(allowRotate),projectId:projectId||null,...(grain&&{grain}),...link({variantId}),...(thicknessMm!==''&&thicknessMm!=null&&{thicknessUm:mmToUm(Number(thicknessMm))})};}
 // Penampang profil (mm). Pipa: diameter×tebal; batang bulat: diameter; hollow: lebar×tinggi×tebal.
 export function checkSection(shape,text){
  const need={pipe:[2,'diameter×tebal'],hollow:[3,'lebar×tinggi×tebal'],rod:[1,'diameter']}[shape];if(!need)return;

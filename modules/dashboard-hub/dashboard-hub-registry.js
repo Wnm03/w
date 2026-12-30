@@ -223,6 +223,7 @@ const FEATURE_REGISTRY = [
       { key: 'per-absensi', label: 'Absensi Harian & Kalkulator Gaji', icon: '🕒', desc: 'Absensi & estimasi gaji mingguan', target: { page: 'dashboard-hub', dashKey: 'absensi', goTo: 'dashAbsensiCard' } },
       { key: 'per-edufund', label: 'Dana Pendidikan', icon: '🎓', desc: 'Target biaya sekolah/kuliah anak', target: { page: 'settings', group: 'stgGroup2', goTo: 'eduFundList' } },
       { key: 'per-worthit', label: 'Worth It? & Prioritas Belanja', icon: '🤔', desc: 'Cek layak beli & daftar prioritas belanja', target: { action: 'WorthIt.open' } },
+      { key: 'per-cvtlab', label: 'CVT Tuning Lab', icon: '🛵', desc: 'Garage, komponen, racikan & simulasi CVT motor', target: { action: 'CvtLab.open' } },
       { key: 'per-self-reward', label: 'Self Reward', icon: '🎁', desc: 'Cek kelayakan & level self reward sesuai kondisi finansial', target: { action: 'SelfRewardView.open' } },
       { key: 'per-piutang-utang', label: 'Piutang & Utang', icon: '🤝', desc: 'Catatan piutang, utang, strategi pelunasan', target: { page: 'keuangan', tab: 'utangpiutang', goTo: 'piutangList' } },
       { key: 'per-pengingat', label: 'Pengingat', icon: '🔔', desc: 'Pengingat umum', target: { page: 'settings', group: 'stgGroup3', goTo: 'reminderList' } },

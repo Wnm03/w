@@ -295,6 +295,7 @@ _populateVehAssetLinkSelect(null);
 // jadi field nilai selalu ditampilkan di sini (dipakai saveVehicle() kalau
 // user tidak memilih link manual & ownership SELF -- lihat _syncVehNilaiWrap()).
 _syncVehNilaiWrap(null);
+if(typeof _syncVehFamilyFields==='function')_syncVehFamilyFields(null);
 openModal('vehicleModal');
 }
 // _syncVehNilaiWrap(v) — Opsi A (AUDIT-SYNC-ASET-KEPEMILIKAN-SENDIRI-KE-BUKU-
@@ -342,6 +343,7 @@ document.getElementById('vehSaveBtn').textContent='Simpan Perubahan';
 _populateVehOwnershipSelect(v);
 _populateVehAssetLinkSelect(v);
 _syncVehNilaiWrap(v);
+if(typeof _syncVehFamilyFields==='function')_syncVehFamilyFields(v);
 openModal('vehicleModal');
 }
 // _autoCreateVehicleAsset(v,ownership) — Opsi A (AUDIT-SYNC-ASET-KEPEMILIKAN-
@@ -451,6 +453,7 @@ if(fuelTankCapacityLiter)current.fuelTankCapacityLiter=fuelTankCapacityLiter;els
 if(linkedAsset)current.assetId=linkedAsset.id;else delete current.assetId;
 if(odometerMati)current.odometerMati=true;else delete current.odometerMati;
 if(kmPerBulan)current.kmPerBulan=kmPerBulan;else delete current.kmPerBulan;
+if(typeof _applyVehFamily==='function')_applyVehFamily(current);
 return current;
 });
 if(jenis==='motor'&&legacyServiceMode&&typeof ServiceLegacyMaintenance!=='undefined')ServiceLegacyMaintenance.activate(v.id,{source:'vehicle-edit'});
@@ -492,6 +495,7 @@ else if(typeof VehicleMaintenanceTemplateEngine!=='undefined')newVeh.maintenance
 if(linkedAsset)newVeh.assetId=linkedAsset.id;
 if(odometerMati)newVeh.odometerMati=true;
 if(kmPerBulan)newVeh.kmPerBulan=kmPerBulan;
+if(typeof _applyVehFamily==='function')_applyVehFamily(newVeh);
 if(typeof VehicleCanonicalWriter==='undefined')throw new Error('VehicleCanonicalWriter unavailable');
 VehicleCanonicalWriter.create(newVeh);
 if(jenis==='motor'&&legacyServiceMode&&typeof ServiceLegacyMaintenance!=='undefined')ServiceLegacyMaintenance.activate(newId,{source:'vehicle-create'});

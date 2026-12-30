@@ -185,13 +185,13 @@ async function main() {
     let s = await b.evaluate(STATE);
     check('Dashboard Hub -> Car Notes: 4 kartu fuel hidden=false', s.active === 'page-carnotes' && s.fuelHidden.every((h) => h === false), JSON.stringify(s.fuelHidden));
     check('Car Notes: tidak ada elemen role-hidden tertahan', s.stuck.length === 0, JSON.stringify(s.stuck));
-    check('kendaraan tanpa profil tangki: petunjuk "profil tangki" tampil', s.gauge === 0 && /profil tangki/i.test(s.text));
+    check('kendaraan tanpa profil tangki: petunjuk "profil tangki" tampil', s.gauge === 0 && /atur tangki/i.test(s.text));
 
     await b.evaluate(`FuelTankProfile.save(${JSON.stringify(vid)}, { tankCapacityLiter: 5.5, reserveLiter: 1, fuelBarCount: 8 })`);
     await gotoPage(b, 'aset');
     await gotoPage(b, 'carnotes');
     s = await b.evaluate(STATE);
-    check('kendaraan berprofil tangki: fuel bar atau petunjuk koreksi tampil', s.gauge > 0 || /belum ada estimasi/i.test(s.text), s.text.slice(0, 120));
+    check('kendaraan berprofil tangki: fuel bar atau petunjuk koreksi tampil', s.gauge > 0 || /data efisiensi belum cukup[\s\S]*koreksi/i.test(s.text), s.text.slice(0, 120));
     check('Car Notes (kunjungan ke-2): kartu fuel tetap hidden=false', s.fuelHidden.every((h) => h === false), JSON.stringify(s.fuelHidden));
 
     // S2311 UI/UX: viewport mobile 390px; cek perilaku DOM/computed-style (bukan screenshot).
@@ -265,7 +265,7 @@ async function main() {
       const cs = getComputedStyle(t);
       return { n: kids.length, oneRow: new Set(tops).size === 1, wrap: cs.flexWrap, overflowX: cs.overflowX, bc: bc ? getComputedStyle(bc).display : 'none', pageOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1 };
     })()`);
-    check('tab Uang di 390px: satu baris, tidak membungkus, dapat digeser', tabs.n >= 7 && tabs.oneRow && tabs.wrap === 'nowrap' && /auto|scroll/.test(tabs.overflowX), JSON.stringify(tabs));
+    check('tab Uang di 390px: 4 tab dalam satu baris, tidak membungkus', tabs.n === 4 && tabs.oneRow && tabs.wrap === 'nowrap', JSON.stringify(tabs));
     check('tab Uang di 390px: breadcrumb ganda tersembunyi dan halaman tanpa scroll horizontal', tabs.bc === 'none' && tabs.pageOverflow, JSON.stringify(tabs));
 
     check('tidak ada pageerror selama skenario', b.pageErrors.length === 0, b.pageErrors.slice(0, 3).join(' | '));

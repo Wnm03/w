@@ -14,11 +14,12 @@
 > utk ditinjau, bukan vonis akhir. Kalau file ini kelihatan tidak sinkron,
 > jalankan ulang generatornya, JANGAN diedit tangan.
 
-Terakhir digenerate: 2026-12-29T08:07:22.224Z
-Total file test (`tests/*.test.js`): 1934 · Total module family: 16
+Terakhir digenerate: 2026-12-29T22:42:42.747Z
+Total file test (`tests/*.test.js`): 1944 · Total module family: 17
 
 | Module family | File source (.js) | File test yang menyentuh | Status |
 |---|---:|---:|---|
+| `modules/cvt` | 1 | 1 |  |
 | `economic-intelligence` | 20 | 2 |  |
 | `modules/self-reward` | 3 | 4 |  |
 | `lifeos` | 30 | 5 |  |
@@ -29,9 +30,9 @@ Total file test (`tests/*.test.js`): 1934 · Total module family: 16
 | `modules/ai` | 20 | 58 |  |
 | `modules/home` | 3 | 59 |  |
 | `modules/business` | 11 | 73 |  |
-| `modules/shop` | 36 | 165 |  |
+| `modules/shop` | 37 | 169 |  |
 | `modules/asset` | 26 | 258 |  |
-| `modules/vehicle` | 195 | 449 |  |
+| `modules/vehicle` | 195 | 450 |  |
 | `root` | 25 | 501 |  |
-| `modules/finance` | 79 | 565 |  |
+| `modules/finance` | 79 | 568 |  |
 | `modules/shared` | 63 | 725 |  |

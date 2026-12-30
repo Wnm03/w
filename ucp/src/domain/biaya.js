@@ -1,3 +1,4 @@
+import {cutOf} from './cutting-profile.js';
 // Analisis biaya: bahan tak terpakai, biaya per part, dan skenario RAB. Tidak mengubah RAB.
 const items=u=>u.items||u.placements;
 const size=p=>p.lengthUm??p.area??p.width*p.height;
@@ -40,7 +41,7 @@ export function inferKerf(list=[]){
 // Urutan potong lurus satu batang/lembar. null = susunan tidak bisa dipotong lurus.
 // Ukuran `at` diukur dari tepi kiri/atas bidang yang sedang dipotong (`size`), `pos` = letak bidang itu di stok.
 export function cutSteps(u,stock={}){
- const trim=stock.trim||0,kerf=stock.kerf??inferKerf(u.placements),gapAxis=[stock.kerfX??kerf,stock.kerfY??kerf],steps=[];
+ const cut=cutOf(stock,u),trim=cut.trim,kerf=cut.kerf??inferKerf(u.placements),gapAxis=[cut.kerfX??kerf,cut.kerfY??kerf],steps=[];
  if(u.items){
   const L=u.stock.length,exact=L-trim-u.usedUm<=0;
   if(trim>0)steps.push({type:'trim',at:trim,done:[]});

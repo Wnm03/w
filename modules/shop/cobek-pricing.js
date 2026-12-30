@@ -437,7 +437,14 @@ let qty=0;
 if(!c.items)return;
 const d=new Date(c.date);
 if(isNaN(d)||d<since)return;
-c.items.forEach(it=>{if(it.productId===productId)qty+=(it.qty||0);});
+let sold=0;
+c.items.forEach(it=>{if(it.productId===productId)sold+=(it.qty||0);});
+// S3615: retur yang sudah POSTED bukan penjualan, jadi tidak ikut laju jual.
+if(sold>0)(D.shopReturns||[]).forEach(r=>{
+if(!r||r.saleId!==c.id||r.status!=='POSTED')return;
+(r.items||[]).forEach(it=>{if(it.productId===productId)sold-=(Number(it.qty)||0);});
+});
+qty+=Math.max(0,sold);
 });
 return qty;
 },

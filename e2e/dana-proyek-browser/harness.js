@@ -16,5 +16,5 @@ exports.start=async function(vp={width:390,height:844},mobile=true){
  await p.goto(base);await p.waitForFunction(()=>typeof D==='object'&&typeof showPage==='function');
  await p.evaluate(()=>{localStorage.setItem('kw_v4',JSON.stringify(D));localStorage.setItem('kw_setup','1');});
  await p.goto(base);await p.waitForFunction(()=>getComputedStyle(document.getElementById('mainApp')).display!=='none');await p.waitForTimeout(800);
- return {p,errs,base,close:async()=>{await br.close();srv.close();}};
+ return {p,errs,base,srv,close:async()=>{await br.close();srv.close();}};
 };

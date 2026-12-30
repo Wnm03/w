@@ -25,12 +25,13 @@ const EXPECTED_ORDER = [
   'modules/shop/profit-engine.js', 'modules/shop/generic/category-store.js', 'modules/shop/generic/supplier-store.js',
   'modules/shop/generic/attribute-store.js', 'modules/shop/generic/product-store.js', 'modules/shop/generic/pricing-service.js',
   'modules/shop/generic/inventory-service.js', 'modules/shop/shop-inventory-ledger.js', 'modules/shop/generic/product-repository.js',
+  'modules/shop/shop-sot-governance.js', 'modules/shop/shop-opname.js',
   'modules/shop/delivery-plan-ui.js', 'modules/shop/shop-business-engine-presenter.js', 'modules/shop/trip-presenter.js',
   'modules/shop/business-flow-presenter-inventory.js', 'modules/shop/business-flow-presenter.js',
   'modules/shop/purchase-compare-ui.js', 'modules/shop/purchase-reassign-ui.js'
 ];
 
-test('S3197: 22 file Shop tidak lagi di GROUP_A/GROUP_B dan daftar lazy berurutan sama dengan urutan lama', () => {
+test('S3197: 24 file Shop tidak lagi di GROUP_A/GROUP_B dan daftar lazy berurutan sama dengan urutan lama', () => {
   const lazy = lazyList();
   assert.deepEqual(lazy, EXPECTED_ORDER);
   const eager = new Set([...group('GROUP_A'), ...group('GROUP_B')]);
@@ -59,7 +60,7 @@ function withSpy(ctx, impl) {
   return calls;
 }
 
-test('S3197: ensureShopFeatureScripts memuat 22 file berurutan, di-cache, lalu isShopFeatureLoaded true', async () => {
+test('S3197: ensureShopFeatureScripts memuat 24 file berurutan, di-cache, lalu isShopFeatureLoaded true', async () => {
   const ctx = loadBundlesVm();
   const calls = withSpy(ctx);
   const p1 = ctx.ensureShopFeatureScripts();
@@ -69,7 +70,7 @@ test('S3197: ensureShopFeatureScripts memuat 22 file berurutan, di-cache, lalu i
   assert.deepEqual(calls.map((c) => c.split('?')[0]), EXPECTED_ORDER);
   assert.equal(ctx.isShopFeatureLoaded(), true);
   await ctx.ensureShopFeatureScripts();
-  assert.equal(calls.length, 22, 'panggilan kedua tidak memuat ulang');
+  assert.equal(calls.length, 24, 'panggilan kedua tidak memuat ulang');
 });
 
 test('S3197: kegagalan memuat mereset cache sehingga bisa dicoba lagi', async () => {

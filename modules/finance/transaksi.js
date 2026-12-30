@@ -1422,7 +1422,8 @@ toggleTxShopSaleFields();
 curTxShopSaleCart=(linkedShopSale.items||[]).map(it=>({
 productId:it.productId,
 name:(D.products.find(p=>p.id===it.productId)||{}).name||it.name||'Produk',
-qty:it.qty,harga:it.harga
+qty:it.qty,harga:it.harga,
+unitCost:it.unitCost!=null?it.unitCost:(Number(it.qty)>0&&Number.isFinite(Number(it.cogs))?Number(it.cogs)/Number(it.qty):null)
 }));
 renderTxShopSaleCartList();
 const diskonEl=document.getElementById('txShopSaleDiskon'); if(diskonEl)diskonEl.value=linkedShopSale.diskon||'';

@@ -1,0 +1,5 @@
+e2e/s2649/fulltest-2650.log
+e2e/s2649/release-gate-2650.log
+tests/s3398-tema-oled-ringan.test.js
+tests/torsi-toggle-check-vehicle-api-s2.test.js
+tests/ui-theme-graphite-neutral.test.js

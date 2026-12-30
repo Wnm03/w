@@ -1,3 +1,4 @@
+import {cutOf} from '../domain/cutting-profile.js';
 // Laporan dan label untuk dicetak (atau disimpan sebagai PDF lewat dialog cetak).
 import {layoutHtml,linearHtml} from './layout.js';
 import {cutSteps,inferKerf} from '../domain/biaya.js';
@@ -25,19 +26,21 @@ function stepText(s){
  const dir=s.axis==='x'?'tegak':'datar',from=s.axis==='x'?'kiri':'atas';
  return `Bidang ${mm(s.size[0])} × ${mm(s.size[1])} mm (dari kiri ${mm(s.pos[0])}, atas ${mm(s.pos[1])}): ${s.type==='edge'?`buang tepi ${from} ${mm(s.at)} mm`:`potong ${dir} ${mm(s.at)} mm dari ${from}`}`;
 }
+const cutText=(c,list)=>`${c.kerfX!=null?`Kerf potongan tegak ${mm(c.kerfX)} mm, datar ${mm(c.kerfY)} mm`:`Kerf ${mm(c.kerf??Math.max(0,...list.map(u=>inferKerf(u.placements))))} mm`}, trim ${mm(c.trim)} mm`;
 // Lembar kerja operator: gambar, urutan potong dengan kotak centang, dan sisa yang disimpan.
 export function operatorHtml(plan,minUm){
  const r=plan.result,list=r.bars||r.sheets||[],waste=unitWaste(r,minUm),groups=[];
  // Batang/lembar dengan susunan sama ditulis sekali.
  list.forEach((u,i)=>{const key=JSON.stringify([u.stockName,u.thicknessUm,u.stock,(u.items||u.placements).map(p=>[p.name,p.lengthUm,p.x,p.y,p.width,p.height])]),last=groups.at(-1);if(last?.key===key)last.to=i+1;else groups.push({key,u,from:i+1,to:i+1});});
  const word=r.bars?'Batang':'Lembar';
+ const mixed=new Set(list.map(u=>JSON.stringify(cutOf(r.stock,u)))).size>1;
  const body=groups.map(({u,from,to})=>{
   const size=u.stock||r.stock,steps=cutSteps({...u,stock:size},r.stock),keep=waste[from-1]?.keep||[];
   const drawing=r.bars?linearHtml({bars:[u],stock:r.stock},Infinity):layoutHtml({sheets:[u],stock:r.stock},Infinity);
-  return `<section class="operator-unit"><h3>${word} ${from}${to>from?`–${to} (${to-from+1}×, susunan sama)`:''} · ${esc(u.stockName||'')} ${stockSize(size)}${u.thicknessUm?` · tebal ${mm(u.thicknessUm)} mm`:''}</h3>${drawing.replace(/<figcaption>.*?<\/figcaption>/g,'')}${steps&&!steps.length?'<p>Tidak perlu dipotong: pakai utuh.</p>':steps?`<ol class="steps">${steps.map(s=>`<li>☐ ${esc(stepText(s))}${s.done.length?` → <b>${s.done.map(esc).join(', ')}</b>`:''}${s.rest?` → sisanya <b>${esc(s.rest)}</b>`:''}</li>`).join('')}</ol>`:'<p>Susunan ini tidak bisa dipotong lurus: ikuti gambar.</p>'}${keep.length?`<p>Simpan sisa: ${keep.map(f=>f.widthUm===null?`${mm(f.lengthUm)} mm`:`${mm(f.widthUm)} × ${mm(f.lengthUm)} mm`).join('; ')}</p>`:''}</section>`;
+  return `<section class="operator-unit"><h3>${word} ${from}${to>from?`–${to} (${to-from+1}×, susunan sama)`:''} · ${esc(u.stockName||'')} ${stockSize(size)}${u.thicknessUm?` · tebal ${mm(u.thicknessUm)} mm`:''}</h3>${mixed?`<p>${cutText(cutOf(r.stock,u),[u])}.</p>`:''}${drawing.replace(/<figcaption>.*?<\/figcaption>/g,'')}${steps&&!steps.length?'<p>Tidak perlu dipotong: pakai utuh.</p>':steps?`<ol class="steps">${steps.map(s=>`<li>☐ ${esc(stepText(s))}${s.done.length?` → <b>${s.done.map(esc).join(', ')}</b>`:''}${s.rest?` → sisanya <b>${esc(s.rest)}</b>`:''}</li>`).join('')}</ol>`:'<p>Susunan ini tidak bisa dipotong lurus: ikuti gambar.</p>'}${keep.length?`<p>Simpan sisa: ${keep.map(f=>f.widthUm===null?`${mm(f.lengthUm)} mm`:`${mm(f.widthUm)} × ${mm(f.lengthUm)} mm`).join('; ')}</p>`:''}</section>`;
  }).join('');
  const missed=r.unplaced.length?`<p><b>Perhatian: ${r.unplaced.length} part belum terpasang.</b></p>`:'';
- return `${head('LEMBAR KERJA OPERATOR',plan)}<p>${r.stock.kerfX!=null?`Kerf potongan tegak ${mm(r.stock.kerfX)} mm, datar ${mm(r.stock.kerfY)} mm`:`Kerf ${mm(r.stock.kerf??Math.max(0,...list.map(u=>inferKerf(u.placements))))} mm`}, trim ${mm(r.stock.trim||0)} mm. Ukuran potong = bagian yang disimpan, mata gergaji di sisi luar garis; ukuran buang tepi sudah termasuk kerf. Ukur ulang sebelum memotong.</p>${allowNote(r.stock)}${missed}${body}<p>Operator: ................ Tanggal: ............ Catatan: ................................</p>`;
+ return `${head('LEMBAR KERJA OPERATOR',plan)}<p>${mixed?'Kerf dan trim berbeda antar varian: lihat di tiap batang/lembar. ':cutText(cutOf(r.stock,list[0]),list)+'. '}Ukuran potong = bagian yang disimpan, mata gergaji di sisi luar garis; ukuran buang tepi sudah termasuk kerf. Ukur ulang sebelum memotong.</p>${allowNote(r.stock)}${missed}${body}<p>Operator: ................ Tanggal: ............ Catatan: ................................</p>`;
 }
 // Laporan waste dan sisa satu job.
 export function wasteHtml(plan,minUm){
