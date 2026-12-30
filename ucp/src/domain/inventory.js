@@ -12,12 +12,17 @@ function measure(result,u){
 }
 // Sisa minimum milik material dicatat di hasil saat dihitung; tanpa itu (job lama) memakai nilai umum.
 export const minFor=(result,minUm)=>result.stock?.minRemnant!=null?result.stock.minRemnant||1:minUm;
-export function stampMaterial(result,material){if(result?.stock)for(const [from,to] of [['minRemnantUm','minRemnant'],['endAllowUm','endAllow'],['tolUm','tol'],['grade','grade'],['edging','edging'],['edgingPrice','edgingPrice']])if(material?.[from]!=null)result.stock[to]=material[from];return result;}
+export function stampMaterial(result,material){if(result?.stock)for(const [from,to] of [['minRemnantUm','minRemnant'],['endAllowUm','endAllow'],['tolUm','tol'],['grade','grade'],['edging','edging'],['edgingPrice','edgingPrice'],['edgingThicknessUm','edgeThick']])if(material?.[from]!=null)result.stock[to]=material[from];return result;}
 // End allowance: tambahan panjang potong per part, ukuran jadi tetap. Bentuk L, lingkaran, dan poligon tidak ditambah.
-export const cutLength=(part,material)=>part.lengthUm+(part.shape?0:material?.endAllowUm||0);
+// Edging: edgeL = jumlah sisi searah panjang part yang diedging (0–2), edgeW = searah lebar.
+// Bila tebal edging material diisi, ukuran potong dikurangi agar ukuran jadi tetap.
+const edged=(part,material)=>!part.shape&&Boolean(part.edgeL||part.edgeW)&&material?.edgingThicknessUm||0;
+const positive=(v,part)=>{if(!(v>0))throw new Error(`Part "${part.name}": tebal edging melebihi ukuran part`);return v;};
+export const cutLength=(part,material)=>part.shape?part.lengthUm:positive(part.lengthUm+(material?.endAllowUm||0)-(part.edgeW||0)*edged(part,material),part);
+export const cutWidth=(part,material)=>part.widthUm&&!part.shape?positive(part.widthUm-(part.edgeL||0)*edged(part,material),part):part.widthUm;
 // Kerf X = jarak menyamping (arah lebar stok), Y = memanjang. Hanya dikirim bila diisi.
 export const axisKerfOf=m=>({...(m?.kerfXUm!=null&&{kerfX:m.kerfXUm}),...(m?.kerfYUm!=null&&{kerfY:m.kerfYUm})});
-export const allowParts=(parts,material)=>material?.endAllowUm?parts.map(p=>({...p,lengthUm:cutLength(p,material)})):parts;
+export const allowParts=(parts,material)=>material?.endAllowUm||material?.edgingThicknessUm?parts.map(p=>({...p,lengthUm:cutLength(p,material),widthUm:cutWidth(p,material)})):parts;
 const usable=(f,min)=>f.lengthUm>=min&&(f.widthUm===null||f.widthUm>=min);
 const area=f=>f.lengthUm*(f.widthUm??1);
 // Rincian per batang/lembar: luas (atau panjang) part, kerf, sisa layak, dan limbah, beserta nilainya.
@@ -53,6 +58,7 @@ export function applyPlan(plan,stocks,minUm,makeId,now=new Date().toISOString())
  for(const u of list){
   const s=changed.get(u.stockId)||{...stocks.find(x=>x.id===u.stockId)};
   const same=u.items?s.lengthUm===u.stock.length&&!s.widthUm:s.lengthUm===u.stock.height&&s.widthUm===u.stock.width;
+  if(!s.id&&String(u.stockId).startsWith('beli-'))throw new Error('Bahan job ini belum ada di Persediaan. Tekan "Sudah dibeli" dulu.');
   if(!s.id||!same||u.variantId&&s.variantId!==u.variantId||u.thicknessUm&&s.thicknessUm!==u.thicknessUm)throw new Error('Stok sudah berubah atau dihapus. Jalankan optimasi ulang.');
   if(s.quantity<1)throw new Error(`Jumlah stok "${s.name}" tidak cukup`);
   if(s.quantity-heldBy(s,plan.projectId)<1)throw new Error(`Stok "${s.name}" dicadangkan untuk proyek lain. Jalankan optimasi ulang.`);

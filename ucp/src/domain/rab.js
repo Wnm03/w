@@ -1,6 +1,6 @@
 import {sawCuts} from './biaya.js';
 import {polyArea} from '../engines/polygon.js';
-import {thicknessesOf,versionOf,cutLength} from './inventory.js';
+import {thicknessesOf,versionOf,cutLength,cutWidth} from './inventory.js';
 const KEYS=['cadangan','jasa','overhead','alokasi','profit'];
 const BASIS=/^(part|meter|batang|lembar|iris|m2(@\d+(,\d+)?)?)(:|$)/i;
 export const DEFAULT_TEXT='kelompok;nama;satuan;jumlah;harga\nsetelan;cadangan;%;0;\nsetelan;jasa;%;0;\nsetelan;overhead;%;0;\nsetelan;alokasi;%;0;\nsetelan;profit;%;0;\nbahan;Klip WPC;pcs;0;0\njasa;Upah tukang;ls;0;0\njasa;Jasa potong;potongan;0;0;part\njasa;Tenaga kerja;jam;0;0;part\njasa;Finishing;m2;0;0;m2\noverhead;Setup;ls;0;0\nlain;Ongkir;ls;0;0';
@@ -10,7 +10,7 @@ export function parseRab(text){
  String(text).replace(/^\uFEFF/,'').split(/\r?\n/).forEach((line,i)=>{
   const [g='',name='',unit='',qty,price,basis='']=line.split(';').map(c=>c.trim().replace(/^"(.*)"$/,'$1').replace(/^'(?=[=+\-@])/,''));
   const group=g.toLowerCase();
-  if(!group||group==='kelompok'||group==='potong'||group==='total')return;
+  if(!group||group==='kelompok'||group==='potong'||group==='edging'||group==='total')return;
   if(group==='setelan'){if(!KEYS.includes(name))throw new Error(`Baris ${i+1}: setelan tidak dikenal`);set[name]=num(qty);return;}
   if(group==='rumus'){if(!name||!BASIS.test(basis))throw new Error(`Baris ${i+1}: rumus butuh nama dan dasar part, meter, batang, lembar, iris, atau m2`);items.push({group,name,unit,factor:num(qty),price:num(price),basis});return;}
   if(!['bahan','jasa','overhead','lain'].includes(group)||!name)throw new Error(`Baris ${i+1}: kelompok harus bahan, jasa, overhead, atau lain, dan nama diisi`);
@@ -47,7 +47,7 @@ export function cutLines(projectId,plans,parts,materials,stocks=[],variants=[]){
    if(plan.approved&&jobs.some(x=>x.createdAt>plan.createdAt&&has(x.result)))notes.add(`${label}: memakai job disetujui v${versionOf(plan,plans)}, ada job lebih baru`);
    const r=plan.result,units=r.bars||r.sheets||[];
    const got=[...units.flatMap(u=>(u.items||u.placements).map(x=>({...x,thick:u.thicknessUm,variant:u.variantId}))),...r.unplaced.map(x=>({...x,free:true}))];
-   const same=group.every(p=>{const g=got.filter(x=>x.partId===p.id);return g.length===p.quantity&&g.every(x=>{const d=x.lengthUm?[x.lengthUm]:[x.width,x.height];return d.includes(cutLength(p,found))&&(!p.widthUm||d.includes(p.widthUm))&&(x.free||!p.thicknessUm||x.thick===p.thicknessUm)&&(x.free||!p.variantId||x.variant===p.variantId);});})&&got.every(x=>need.some(p=>p.id===x.partId));
+   const same=group.every(p=>{const g=got.filter(x=>x.partId===p.id);return g.length===p.quantity&&g.every(x=>{const d=x.lengthUm?[x.lengthUm]:[x.width,x.height];return d.includes(cutLength(p,found))&&(!p.widthUm||d.includes(cutWidth(p,found)))&&(x.free||!p.thicknessUm||x.thick===p.thicknessUm)&&(x.free||!p.variantId||x.variant===p.variantId);});})&&got.every(x=>need.some(p=>p.id===x.partId));
    if(!same)warnings.push(`${label}: daftar potong berubah sejak job dibuat, hitung ulang`);
    const missed=r.unplaced.filter(x=>group.some(p=>p.id===x.partId));
    if(missed.length)warnings.push(`${label}: ${missed.length} part belum terpasang${missed.some(x=>x.reason==='tebal')?' (tidak ada stok dengan tebal itu)':missed.some(x=>x.reason==='varian')?' (tidak ada stok varian itu)':''}`);
@@ -95,7 +95,7 @@ export function computeRab(lines,{set,items}){
  const cut=lines.map(l=>({...l,qty:l.qty+Math.ceil(l.qty*(l.spare??set.cadangan)/100-1e-9)}));
  const rows=[...cut,...items].map(r=>({...r,total:Math.round(r.qty*r.price)}));
  const sum=g=>rows.filter(r=>g.includes(r.group)).reduce((n,r)=>n+r.total,0);
- const bahan=sum(['potong','bahan','rumus']),jasa=sum(['jasa'])+Math.round(bahan*set.jasa/100),overhead=sum(['overhead'])+Math.round((bahan+jasa)*(set.overhead||0)/100),alokasi=Math.round(bahan*set.alokasi/100),profit=Math.round((bahan+jasa+overhead)*set.profit/100),lain=sum(['lain']);
+ const bahan=sum(['potong','bahan','rumus','edging']),jasa=sum(['jasa'])+Math.round(bahan*set.jasa/100),overhead=sum(['overhead'])+Math.round((bahan+jasa)*(set.overhead||0)/100),alokasi=Math.round(bahan*set.alokasi/100),profit=Math.round((bahan+jasa+overhead)*set.profit/100),lain=sum(['lain']);
  return {rows,bahan,jasa,overhead,alokasi,profit,lain,total:bahan+jasa+overhead+alokasi+profit+lain};
 }
 const cell=v=>{const s=String(v??'').replace(/[;\r\n]+/g,' ');return /^[=+\-@]/.test(s)?`'${s}`:s;};
