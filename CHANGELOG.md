@@ -1,20 +1,47 @@
-## UCP rc.33 — Pustaka sisa tampil lengkap (akumulasi rc.28–rc.33)
-- Filter Material tidak lagi terpilih sendiri sehingga sisa material lain tersembunyi (sejak rc.29). Cache sw UCP v71.
+## UCP 1.0.0-rc.37 (v61)
+- Kerf/tebal dari varian; lapis HPL dengan lebihan tiap sisi.
 
-## UCP rc.32 — isi data lebih praktis (akumulasi rc.28–rc.32)
-- Material dengan satu varian: ukuran terisi otomatis. Material/proyek terakhir terpilih lagi. Tombol "Simpan & tambah lagi" untuk stok dan part. Cache sw UCP v70.
+## UCP 1.0.0-rc.36 (v60)
+- Pilih material / ukuran tersimpan; ukuran dan harga terisi otomatis.
 
-## UCP rc.31 — formulir material dirapikan (akumulasi rc.28–rc.31)
-- Urutan: Nama, Kategori, Bentuk stok, Penampang; isian lain dilipat di "Isian lanjutan" (terbuka otomatis bila sudah terisi atau salah). Cache sw UCP v69.
+## UCP 1.0.0-rc.35 (v59)
+- Geser manual potongan di Studio.
 
-## UCP rc.30 — tombol "Lihat" job tersimpan
-- "Lihat" kini pindah ke tab Potong sehingga hasilnya tampil (sejak rc.28 tersembunyi). Cache sw UCP v68.
+## UCP 1.0.0-rc.34 (v58)
+- Geser manual potongan di Kerja Cepat.
 
-## UCP rc.29 — dropdown material sinkron per Kategori
-- Semua dropdown material dikelompokkan per Kategori dan ikut diperbarui. Bentuk stok dan isian stok/part mengikuti kategori. Daftar Kelompok sama dengan katalog. Cache sw UCP v67.
+## UCP 1.0.0-rc.33 (v57)
+- Saran susunan potong lain, ikuti serat, ukuran panel 2440x1220 otomatis.
 
-## UCP rc.28 — tampilan per langkah
-- Empat tab: Bahan, Potong, Biaya, Coba. Panduan Material → Stok → Part. Pengaturan potong diringkas. Hitungan dan data tidak diubah. Cache sw UCP v66.
+## UCP 1.0.0-rc.32 (v56)
+- Impor potongan banyak material dari JSON/XLSX/CSV/TXT di Kerja Cepat dan Studio; foto sebagai acuan.
+
+## UCP 1.0.0-rc.31 (v55) — panel diputar bila lebih hemat
+
+- Perbaikan: lembar baru selalu dimulai dengan part tegak, sehingga kadang memakai lembar lebih banyak (atau part dilaporkan tidak muat). Arah lain sekarang ikut dicoba; arah serat tetap dihormati.
+- Job yang sudah tersimpan tidak berubah: hitung ulang untuk mendapat susunan baru.
+- Cache ucp-shell-v69. Skema database tidak berubah.
+
+## UCP 1.0.0-rc.30 (v54) — Kerja Cepat di satu layar
+
+- Tempel daftar (nama; panjang; lebar; jumlah; material) lalu satu tombol: material baru dibuat, part disimpan, semua material dihitung, job disimpan, RAB tampil.
+- Ukuran dan harga beli per material diisi sekali, lalu diingat.
+- Stok Persediaan dipakai dulu; kekurangannya jadi daftar beli. Persediaan baru bertambah lewat "Sudah dibeli" di job.
+- Cache ucp-shell-v68. Skema database tidak berubah. Alur dan optimizer lama tetap ada.
+
+## UCP 1.0.0-rc.29 (v53) — hitung semua material, unduh gambar
+
+- Layar optimasi: tombol "Hitung semua material" (per material dan jenis) lalu "Simpan semua". Tombol 1D/2D lama tetap ada.
+- Unduh gambar potong sebagai PNG: layar optimasi dan Simulation Studio.
+- Cache ucp-shell-v67. Skema database tidak berubah.
+
+## UCP 1.0.0-rc.28 (v52) — edging per sisi, tempel part, urutan potong di layar
+
+- Part persegi panel: sisi edging panjang/lebar (0–2). Tebal edging material (opsional) mengurangi ukuran potong; kosong = ukuran tidak berubah.
+- Meter edging × harga per meter masuk RAB (kelompok Edging). CSV part: kolom sisi_panjang, sisi_lebar.
+- Simulation Studio: tempel daftar part, cetak lembar operator dan label.
+- Urutan potong bercentang di layar; nama part di gambar; jumlah dan panjang potongan.
+- Cache ucp-shell-v66. Skema database tidak berubah.
 
 ## S3611 — Shop: hapus/edit dari Transaksi tidak lagi merusak stok, HPP, laba, kas, PO (kumulatif di S3610)
 - Penjualan beretur dan pengeluaran dana retur tidak bisa dihapus/diedit dari Transaksi (diarahkan ke riwayat Shop).
