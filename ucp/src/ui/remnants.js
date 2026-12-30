@@ -34,7 +34,7 @@ function card(s,materials,variants){
   const material=materials.find(m=>m.id===s.materialId)?.name??'?';
   main.append(el('b',s.name),el('small',[material,variants.find(v=>v.id===s.variantId)?.name,`${mm(s.lengthUm)}${s.widthUm?' × '+mm(s.widthUm):''} mm`,s.thicknessUm&&`tebal ${mm(s.thicknessUm)} mm`,`${s.quantity} unit`,s.reservedQty&&`${s.reservedQty} dicadangkan`,s.lot&&`lot ${s.lot}`].filter(Boolean).join(' · ')));
   const use=el('button','Pakai di simulasi','record-action'),del=el('button','Hapus','record-action delete');use.type=del.type='button';
-  use.onclick=()=>{const added=addStudioStock({name:s.name,length:String(s.lengthUm/1000),width:s.widthUm?String(s.widthUm/1000):'',quantity:String(s.quantity),cost:String(s.cost||''),remnant:true,remnantId:s.id,variantId:s.variantId},s.widthUm?'2d':'1d');note(added?'Sisa ditambahkan ke Simulation Studio.':'Sisa ini sudah ada di studio.');$('#studio-panel').scrollIntoView();};
+  use.onclick=()=>{const added=addStudioStock({name:s.name,length:String(s.lengthUm/1000),width:s.widthUm?String(s.widthUm/1000):'',quantity:String(s.quantity),cost:String(s.cost||''),remnant:true,remnantId:s.id,variantId:s.variantId},s.widthUm?'2d':'1d');note(added?'Sisa ditambahkan ke Simulation Studio.':'Sisa ini sudah ada di studio.');document.dispatchEvent(new CustomEvent('ucp-tab',{detail:'sim'}));$('#studio-panel').scrollIntoView();};
   del.onclick=async()=>{if(!confirm(`Hapus sisa “${s.name}” dari persediaan?`))return;try{await remove('stocks',s.id);document.dispatchEvent(new Event('ucp-refresh'));}catch(err){status.textContent=err.message;}};
   actions.append(use,del);item.append(main,actions);return item;
 }

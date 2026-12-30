@@ -1,3 +1,21 @@
+## UCP rc.33 — Pustaka sisa tampil lengkap (akumulasi rc.28–rc.33)
+- Filter Material tidak lagi terpilih sendiri sehingga sisa material lain tersembunyi (sejak rc.29). Cache sw UCP v71.
+
+## UCP rc.32 — isi data lebih praktis (akumulasi rc.28–rc.32)
+- Material dengan satu varian: ukuran terisi otomatis. Material/proyek terakhir terpilih lagi. Tombol "Simpan & tambah lagi" untuk stok dan part. Cache sw UCP v70.
+
+## UCP rc.31 — formulir material dirapikan (akumulasi rc.28–rc.31)
+- Urutan: Nama, Kategori, Bentuk stok, Penampang; isian lain dilipat di "Isian lanjutan" (terbuka otomatis bila sudah terisi atau salah). Cache sw UCP v69.
+
+## UCP rc.30 — tombol "Lihat" job tersimpan
+- "Lihat" kini pindah ke tab Potong sehingga hasilnya tampil (sejak rc.28 tersembunyi). Cache sw UCP v68.
+
+## UCP rc.29 — dropdown material sinkron per Kategori
+- Semua dropdown material dikelompokkan per Kategori dan ikut diperbarui. Bentuk stok dan isian stok/part mengikuti kategori. Daftar Kelompok sama dengan katalog. Cache sw UCP v67.
+
+## UCP rc.28 — tampilan per langkah
+- Empat tab: Bahan, Potong, Biaya, Coba. Panduan Material → Stok → Part. Pengaturan potong diringkas. Hitungan dan data tidak diubah. Cache sw UCP v66.
+
 ## S3611 — Shop: hapus/edit dari Transaksi tidak lagi merusak stok, HPP, laba, kas, PO (kumulatif di S3610)
 - Penjualan beretur dan pengeluaran dana retur tidak bisa dihapus/diedit dari Transaksi (diarahkan ke riwayat Shop).
 - Hapus pembelian stok mengembalikan HPP rata-rata; hapus pengeluaran penerimaan PO membuka PO lagi.

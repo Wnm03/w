@@ -199,7 +199,7 @@ function card(sim){
   const actionsList=[['Buka',()=>open(sim)],
     [sim.preferred?'Lepas preferensi':'Jadikan preferensi',async()=>{await put('simulations',{...sim,preferred:!sim.preferred});await renderLibrary();}],
     // Setelan (stok, kerf, trim) dipakai lagi dengan part baru.
-    ...(sim.preferred?[['Pakai setelan',async()=>{await loadSpec(sim.spec);partRows.replaceChildren();addPart();f.title.value='';$('#studio').scrollIntoView();}]]:[]),
+    ...(sim.preferred?[['Pakai setelan',async()=>{await loadSpec(sim.spec);partRows.replaceChildren();addPart();f.title.value='';document.dispatchEvent(new CustomEvent('ucp-tab',{detail:'sim'}));$('#studio').scrollIntoView();}]]:[]),
     ['Duplikasi',()=>put('simulations',{...structuredClone(sim),id:crypto.randomUUID(),title:`${sim.title} (salin)`.slice(0,120),createdAt:new Date().toISOString()})],
     ['Hapus',async()=>{if(confirm(`Hapus simulasi “${sim.title}”?`)){await remove('simulations',sim.id);await renderLibrary();}}]];
   for(const [label,action] of actionsList){
