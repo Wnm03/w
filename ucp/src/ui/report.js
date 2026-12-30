@@ -1,26 +1,28 @@
 import {cutOf} from '../domain/cutting-profile.js';
 // Laporan dan label untuk dicetak (atau disimpan sebagai PDF lewat dialog cetak).
 import {layoutHtml,linearHtml} from './layout.js';
+import {edgeText} from '../domain/edging.js';
+import {statsHtml} from './steps.js';
 import {cutSteps,inferKerf} from '../domain/biaya.js';
 import {unitWaste,minFor} from '../domain/inventory.js';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mm=um=>new Intl.NumberFormat('id-ID',{maximumFractionDigits:2}).format(um/1000);
 export const JOB_STATUS={baru:'Baru',dikerjakan:'Dikerjakan',selesai:'Selesai'};
 export function labelsHtml({name,projectName,materialName,result}){
- const out=[];(result.bars||result.sheets||[]).forEach((u,n)=>(u.items||u.placements).forEach((p,i)=>out.push(`<div class="label"><b>${esc(p.name)}</b><span>${p.lengthUm?mm(p.lengthUm):`${mm(p.width)} × ${mm(p.height)}`} mm${p.rotated?' (diputar)':''}${result.stock?.endAllow&&!p.points&&!p.circle?` · ukuran potong (+${mm(result.stock.endAllow)} mm)`:''}${u.thicknessUm?` · tebal ${mm(u.thicknessUm)} mm`:''}</span><span>${esc(materialName)}${result.stock?.grade?` · grade ${esc(result.stock.grade)}`:''}${result.stock?.edging?` · edging ${esc(result.stock.edging)}`:''}</span><span>${esc(projectName||name)}</span><small>${result.bars?'Batang':'Lembar'} ${n+1} · potongan ${i+1}</small></div>`)));
+ const out=[];(result.bars||result.sheets||[]).forEach((u,n)=>(u.items||u.placements).forEach((p,i)=>out.push(`<div class="label"><b>${esc(p.name)}</b><span>${p.lengthUm?mm(p.lengthUm):`${mm(p.width)} × ${mm(p.height)}`} mm${p.rotated?' (diputar)':''}${result.stock?.endAllow&&!p.points&&!p.circle?` · ukuran potong (+${mm(result.stock.endAllow)} mm)`:''}${u.thicknessUm?` · tebal ${mm(u.thicknessUm)} mm`:''}</span>${p.edge?`<span>Edging: ${esc(edgeText(p.edge))}</span>`:''}<span>${esc(materialName)}${result.stock?.grade?` · grade ${esc(result.stock.grade)}`:''}${result.stock?.edging?` · edging ${esc(result.stock.edging)}`:''}</span><span>${esc(projectName||name)}</span><small>${result.bars?'Batang':'Lembar'} ${n+1} · potongan ${i+1}</small></div>`)));
  return `<div class="labels">${out.join('')}</div>`;
 }
 export function reportHtml(plan,cost){
  const r=plan.result,rp=n=>`Rp ${new Intl.NumberFormat('id-ID').format(Math.round(n))}`;
- return `<h1>${esc(plan.name)}</h1><p>Status: ${JOB_STATUS[plan.jobStatus]||JOB_STATUS.baru} · Material: ${esc(plan.materialName)}${plan.projectName?' · Proyek: '+esc(plan.projectName):''} · Dibuat ${new Date(plan.createdAt).toLocaleDateString('id-ID')}</p>${plan.note?`<p>Catatan: ${esc(plan.note)}</p>`:''}<p>${Number(r.metrics.placed)} part terpasang, ${Number(r.metrics.unplaced)} belum terpasang.</p>${cost?`<p>Material ${rp(cost.material)}: part ${rp(cost.parts)}, sisa layak ${rp(cost.remnant)}, kerf ${rp(cost.kerf)}, limbah ${rp(cost.waste)}.</p>`:''}${allowNote(r.stock)}${r.bars?linearHtml(r,Infinity):layoutHtml(r,Infinity)}<p>Hasil heuristik. Periksa ukuran dan orientasi sebelum memotong.</p>`;
+ return `<h1>${esc(plan.name)}</h1><p>Status: ${JOB_STATUS[plan.jobStatus]||JOB_STATUS.baru} · Material: ${esc(plan.materialName)}${plan.projectName?' · Proyek: '+esc(plan.projectName):''} · Dibuat ${new Date(plan.createdAt).toLocaleDateString('id-ID')}</p>${plan.note?`<p>Catatan: ${esc(plan.note)}</p>`:''}<p>${Number(r.metrics.placed)} part terpasang, ${Number(r.metrics.unplaced)} belum terpasang.</p>${cost?`<p>Material ${rp(cost.material)}: part ${rp(cost.parts)}, sisa layak ${rp(cost.remnant)}, kerf ${rp(cost.kerf)}, limbah ${rp(cost.waste)}.</p>`:''}${allowNote(r.stock)}${statsHtml(r)}${r.bars?linearHtml(r,Infinity):layoutHtml(r,Infinity)}<p>Hasil heuristik. Periksa ukuran dan orientasi sebelum memotong.</p>`;
 }
 
-const specNote=s=>{const t=[s.grade&&`Grade: ${esc(s.grade)}`,s.edging&&`Edging: ${esc(s.edging)}`,s.edgingPrice!=null&&`Harga edging Rp ${new Intl.NumberFormat('id-ID').format(s.edgingPrice)}/m (info, belum masuk biaya)`].filter(Boolean);return t.length?`<p>${t.join(' · ')}</p>`:'';};
+const specNote=s=>{const t=[s.grade&&`Grade: ${esc(s.grade)}`,s.edging&&`Edging: ${esc(s.edging)}`,s.edgingPrice!=null&&`Harga edging Rp ${new Intl.NumberFormat('id-ID').format(s.edgingPrice)}/m`,s.edgeThick&&`Tebal edging ${mm(s.edgeThick)} mm (ukuran potong part ber-edging sudah dikurangi)`].filter(Boolean);return t.length?`<p>${t.join(' · ')}</p>`:'';};
 const allowNote=s=>`${specNote(s)}${s.endAllow?`<p><b>Ukuran potong sudah termasuk tambahan panjang ${mm(s.endAllow)} mm per part (bentuk L, lingkaran, poligon tidak ditambah). Ukuran jadi = panjang potong dikurangi ${mm(s.endAllow)} mm.</b></p>`:''}${s.tol!=null?`<p>Toleransi: ±${mm(s.tol)} mm.</p>`:''}`;
 const rupiah=n=>`Rp ${new Intl.NumberFormat('id-ID').format(Math.round(n))}`;
 const head=(title,p)=>`<h1>${esc(title)}</h1><p>${esc(p.name)} · Material: ${esc(p.materialName)}${p.projectName?' · Proyek: '+esc(p.projectName):''} · Dibuat ${new Date(p.createdAt).toLocaleDateString('id-ID')}</p>`;
 const stockSize=s=>s.length?`${mm(s.length)} mm`:`${mm(s.width)} × ${mm(s.height)} mm`;
-function stepText(s){
+export function stepText(s){
  if(s.type==='piece')return `Ukur ${mm(s.at)} mm dari ujung, potong`;
  if(!s.size)return s.axis?`Rapikan tepi: ${s.axis==='x'?'tegak':'datar'} ${mm(s.at)} mm (trim)`:`Rapikan ujung ${mm(s.at)} mm (trim)`;
  const dir=s.axis==='x'?'tegak':'datar',from=s.axis==='x'?'kiri':'atas';
@@ -40,7 +42,7 @@ export function operatorHtml(plan,minUm){
   return `<section class="operator-unit"><h3>${word} ${from}${to>from?`–${to} (${to-from+1}×, susunan sama)`:''} · ${esc(u.stockName||'')} ${stockSize(size)}${u.thicknessUm?` · tebal ${mm(u.thicknessUm)} mm`:''}</h3>${mixed?`<p>${cutText(cutOf(r.stock,u),[u])}.</p>`:''}${drawing.replace(/<figcaption>.*?<\/figcaption>/g,'')}${steps&&!steps.length?'<p>Tidak perlu dipotong: pakai utuh.</p>':steps?`<ol class="steps">${steps.map(s=>`<li>☐ ${esc(stepText(s))}${s.done.length?` → <b>${s.done.map(esc).join(', ')}</b>`:''}${s.rest?` → sisanya <b>${esc(s.rest)}</b>`:''}</li>`).join('')}</ol>`:'<p>Susunan ini tidak bisa dipotong lurus: ikuti gambar.</p>'}${keep.length?`<p>Simpan sisa: ${keep.map(f=>f.widthUm===null?`${mm(f.lengthUm)} mm`:`${mm(f.widthUm)} × ${mm(f.lengthUm)} mm`).join('; ')}</p>`:''}</section>`;
  }).join('');
  const missed=r.unplaced.length?`<p><b>Perhatian: ${r.unplaced.length} part belum terpasang.</b></p>`:'';
- return `${head('LEMBAR KERJA OPERATOR',plan)}<p>${mixed?'Kerf dan trim berbeda antar varian: lihat di tiap batang/lembar. ':cutText(cutOf(r.stock,list[0]),list)+'. '}Ukuran potong = bagian yang disimpan, mata gergaji di sisi luar garis; ukuran buang tepi sudah termasuk kerf. Ukur ulang sebelum memotong.</p>${allowNote(r.stock)}${missed}${body}<p>Operator: ................ Tanggal: ............ Catatan: ................................</p>`;
+ return `${head('LEMBAR KERJA OPERATOR',plan)}<p>${mixed?'Kerf dan trim berbeda antar varian: lihat di tiap batang/lembar. ':cutText(cutOf(r.stock,list[0]),list)+'. '}Ukuran potong = bagian yang disimpan, mata gergaji di sisi luar garis; ukuran buang tepi sudah termasuk kerf. Ukur ulang sebelum memotong.</p>${allowNote(r.stock)}${statsHtml(r)}${missed}${body}<p>Operator: ................ Tanggal: ............ Catatan: ................................</p>`;
 }
 // Laporan waste dan sisa satu job.
 export function wasteHtml(plan,minUm){

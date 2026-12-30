@@ -6,6 +6,7 @@ import {mmToUmNonNegative,mmToUm,assertPlain} from '../domain/units.js';
 import {thicknessesOf,uncut,stampMaterial,allowParts,axisKerfOf,available,heldUnits,cutNotApplied} from '../domain/inventory.js';
 import {DEFAULT_TEXT,parseRab,cutLines,computeRab,toCsv,toKwCsv,kwRows,applyRules,wallStrips} from '../domain/rab.js';
 import {layoutHtml,linearHtml} from './layout.js';
+import {stampEdges,edgingRows} from '../domain/edging.js';
 import {partCosts,scenariosOf,saveScenario} from '../domain/biaya.js';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),rp=n=>`Rp ${n.toLocaleString('id-ID',{maximumFractionDigits:2})}`;
 const box=$('#rab-result'),text=$('#rab-text'),select=$('#rab-project');
@@ -21,13 +22,13 @@ async function build(){
  last=null;const project=(await all('projects')).find(p=>p.id===select.value);
  if(!project){box.textContent='Pilih proyek dulu.';return;}
  const input=parseRab(text.value),[plans,parts,materials,stocks,variants]=await Promise.all(['plans','parts','materials','stocks','materialVariants'].map(all));
- const {lines,warnings,notes,used}=cutLines(project.id,plans,parts,materials,stocks,variants),own=parts.filter(p=>p.projectId===project.id),rules=applyRules(input.items,lines,own,materials,used),rab=computeRab(lines,{...input,items:rules.items});warnings.push(...rules.warnings);
+ const {lines,warnings,notes,used}=cutLines(project.id,plans,parts,materials,stocks,variants),own=parts.filter(p=>p.projectId===project.id),rules=applyRules(input.items,lines,own,materials,used),edging=edgingRows(own,materials),rab=computeRab(lines,{...input,items:[...edging.rows,...rules.items]});warnings.push(...rules.warnings,...edging.warnings);
  const keys=structuredClone(project.kwKeys||{});let rows=null;
  if(!warnings.length)try{rows=kwRows(rab,project.id,keys);}catch(err){console.warn('Belum ada yang dikirim ke Keluarga W',err);}
  await put('projects',{...project,rabText:text.value,kwKeys:keys});
  last={rab,input,warnings,keys,name:project.name,projectId:project.id,text:text.value};
  if(rows)publish(project,rows);
- const groups=[['potong','Bahan potong'],['rumus','Bahan pendukung (rumus)'],['bahan','Bahan lain'],['jasa','Jasa'],['overhead','Setup / overhead'],['lain','Lain-lain']],q=n=>n.toLocaleString('id-ID');
+ const groups=[['potong','Bahan potong'],['edging','Edging'],['rumus','Bahan pendukung (rumus)'],['bahan','Bahan lain'],['jasa','Jasa'],['overhead','Setup / overhead'],['lain','Lain-lain']],q=n=>n.toLocaleString('id-ID');
  let no=0;
  const body=groups.map(([g,title])=>{const rows=rab.rows.filter(r=>r.group===g&&r.qty);return rows.length?`<tr><th colspan="6">${title}</th></tr>${rows.map(r=>`<tr><td>${++no}</td><td>${esc(r.name)}</td><td>${q(r.qty)}</td><td>${esc(r.unit)}</td><td>${rp(r.price)}</td><td>${rp(r.total)}</td></tr>`).join('')}<tr><td colspan="5">Subtotal ${title.toLowerCase()}</td><td>${rp(rows.reduce((n,r)=>n+r.total,0))}</td></tr>`:'';}).join('');
  const extra=[['Jasa (persentase)',Math.round(rab.bahan*input.set.jasa/100)],['Overhead (persentase)',Math.round((rab.bahan+rab.jasa)*input.set.overhead/100)],['Alokasi',rab.alokasi],['Profit',rab.profit]].filter(x=>x[1]).map(([n,v])=>`<tr><td colspan="5">${n}</td><td>${rp(v)}</td></tr>`).join('');
@@ -41,6 +42,15 @@ function extraHtml(cost,rab,list){
  const diff=n=>{const d=n-rab.total;return d?`${d>0?'+':'−'}${rp(Math.abs(d))}`:'sama';};
  const compare=list.length?`<details open><summary>Perbandingan skenario</summary><table><thead><tr><th>Skenario</th><th>Total</th><th>Selisih</th></tr></thead><tbody>${list.map((s,i)=>`<tr><td><b>${esc(s.name)}</b><small>Bahan ${rp(s.bahan)} · Jasa ${rp(s.jasa)} · Overhead ${rp(s.overhead)} · Alokasi ${rp(s.alokasi)} · Profit ${rp(s.profit)} · Lain ${rp(s.lain)}</small><button class="button button-outline" data-use="${i}">Pakai</button> <button class="button button-outline" data-drop="${i}">Hapus</button></td><td>${rp(s.total)}</td><td>${diff(s.total)}</td></tr>`).join('')}</tbody></table><p>Angka skenario adalah angka saat disimpan.</p></details>`:'';
  return waste||per||compare?`<div class="rab-extra">${waste}${per}${compare}</div>`:'';
+}
+// Dipakai Kerja Cepat: pilih proyek, hitung RAB, dan kembalikan tabelnya.
+export async function showRab(projectId){
+ const project=(await all('projects')).find(p=>p.id===projectId);if(!project)return '';
+ for(const sel of [select,$('#project-select')]){if(![...sel.options].some(o=>o.value===projectId))sel.add(new Option(project.name,projectId));sel.value=projectId;}
+ $('#project-select').dispatchEvent(new Event('change'));
+ text.value=project.rabText||DEFAULT_TEXT;
+ try{await build();}catch(err){last=null;box.textContent=err.message;return '';}
+ return box.querySelector('.rab-doc')?.outerHTML||'';
 }
 const run=fn=>async e=>{try{await fn(e);}catch(err){last=null;box.textContent=err.message;}};
 text.value=DEFAULT_TEXT;
@@ -100,7 +110,7 @@ $('#rab-all').onclick=run(async()=>{
   const result=await work(kind==='1d'?'linear-1d':'panel-2d',{stocks:pool,parts:allowParts(mine.filter(p=>p.materialId===mid&&Boolean(p.widthUm)===(kind==='2d')),materials.find(m=>m.id===mid)),cuts:variantCuts(mid,variants,profiles),thicknesses:thicknessesOf(stocks,mid,kind==='2d'),catalog:stocks.filter(s=>s.materialId===mid&&Boolean(s.widthUm)===(kind==='2d')),roll:materials.find(m=>m.id===mid)?.shape==='roll',kerf:materials.find(m=>m.id===mid)?.kerfUm??kerf,...axisKerfOf(materials.find(m=>m.id===mid)),trim:materials.find(m=>m.id===mid)?.trimUm??trim});
   if(!result.stock)throw new Error(`${material}: ${result.errors?.join('; ')||'gagal dihitung'}`);
   const project=projects.find(p=>p.id===projectId);
-  stampMaterial(result,materials.find(m=>m.id===mid));
+  stampMaterial(result,materials.find(m=>m.id===mid));stampEdges(result,mine);
   await put('plans',{id:newId(),name:`${project.name} - ${material}`,kind,createdAt:new Date().toISOString(),projectId,projectName:project.name,materialName:material,stockName:pool.map(s=>s.name).join(', '),result});done++;
   drawings.push(`<section class="rab-drawing"><h3>${esc(material)} · ${kind==='1d'?'batang':'panel'}</h3>${kind==='1d'?linearHtml(result):layoutHtml(result)}</section>`);
  }
@@ -119,7 +129,9 @@ $('#rab-buy').onclick=run(async()=>{
  const usable=available(stocks,projectId),held=heldUnits(stocks,projectId,[...new Set(mine.map(p=>p.materialId))]);if(held)notes.push(`${held} unit stok dicadangkan untuk proyek lain, tidak dihitung sebagai milik proyek ini`);
  for(const key of new Set(mine.map(p=>`${p.materialId}|${p.widthUm?'2d':'1d'}`))){
   const [mid,kind]=key.split('|'),m=materials.find(x=>x.id===mid),name=m?.name||'?',pct=m?.sparePct??spare,pool=usable.filter(s=>s.materialId===mid&&Boolean(s.widthUm)===(kind==='2d'));
-  const sim=pool.length?null:simulationSizes(plans,parts,{projectId,materialId:mid,kind});if(sim)pool.push(...sim.stocks);
+  const found=pool.length?null:simulationSizes(plans,parts,{projectId,materialId:mid,kind}),sim=found?.stocks.length?found:null;if(sim)pool.push(...sim.stocks);
+  // Ukuran dari Kerja Cepat: jumlah 0 = hanya ukuran beli, tidak disimpan.
+  const saved=pool.length?null:m?.quick?.[kind];if(saved)pool.push({id:`quick-${mid}-${kind}`,materialId:mid,name,lengthUm:mmToUm(saved.lengthMm),widthUm:kind==='2d'?mmToUm(saved.widthMm):null,quantity:0,cost:saved.price});if(saved)notes.push(`${name}: ukuran dan harga dari Kerja Cepat`);
   if(!pool.length){notes.push(`${name}: belum ada data ukuran stok, tambahkan di Persediaan`);continue;}
   if(sim)notes.push(`${name}: ukuran, harga, dan kerf diambil dari simulasi`);
   box.textContent=`Menghitung ${name}…`;
