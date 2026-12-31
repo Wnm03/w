@@ -1310,7 +1310,8 @@ selisihDebtStatus(ownerId) {
   const o = (proj && proj.owners || []).find((x) => _dtAggIdEq(x.ownerId, ownerId));
   if (!o) return base;
   if (o.estimatedUnallocated == null) return Object.assign(base, { status: 'PRINCIPAL_NOT_SET' });
-  const expected = Math.max(0, Math.round(Number(o.estimatedUnallocated) || 0));
+  let expected = Math.max(0, Math.round(Number(o.estimatedUnallocated) || 0));
+  if (typeof TitipanSync !== 'undefined' && expected < TitipanSync.AMBANG && TitipanSync.nominalTetapAktif(ownerId)) expected = 0; // S3622
   const rows = ((typeof D !== 'undefined' && D && Array.isArray(D.debts)) ? D.debts : [])
     .filter((d) => d && d.selisihTitipan === true && (d.lunas !== true || d.selisihAutoLunas === true) && _dtAggIdEq(d.autoTitipanOwnerId, ownerId));
   if (rows.length > 1) return Object.assign(base, { expected, status: 'AMBIGUOUS' });

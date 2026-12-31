@@ -1,3 +1,18 @@
+## S3623 — Dana Titipan: Nominal tetap (kumulatif di S3622, build 3685)
+- Beli/Jual (dan hapus riwayatnya) ditolak selama mode aktif.
+- Nyalakan lagi: baris sisa buatan mode dipakai otomatis; baris yang sudah diubah manual tetap diminta diputuskan dulu.
+
+## S3622 — Dana Titipan: Nominal tetap lebih aman (kumulatif di S3621, build 3682)
+- Pratinjau dan konfirmasi menampilkan utang lama yang berubah, efek ke Kekayaan Bersih, dan baris cek.
+- Dimatikan: kekurangan yang masih ada tetap tercatat sebagai utang manual.
+- Selama aktif, baris ⚡ tidak bisa dimatikan, diubah, dihapus, atau dicatat bayarnya manual.
+- Selisih di bawah Rp1.000 tidak dicatat.
+
+## S3621 — Dana Titipan: Nominal tetap (kumulatif di S3620, build 3681)
+- Edit Holding: centang "Nominal tetap (nilai = saldo)" dengan pratinjau porsi saya dan kekurangan. Di atas hak pemilik = porsi saya; di bawahnya = utang ⚡.
+- Dimatikan: porsi, harga rata-rata, dan kunci semula dipulihkan. Holding lain tidak berubah.
+- Reksa dana pasar uang naik >10% kini diminta konfirmasi; hapus holding ber-utang ⚡ diberi peringatan. Tes: `tests/s3621-titipan-nominal-tetap.test.js`.
+
 ## S3620 — Dana Titipan: rekening transfer dan cicilan (kumulatif di S3619)
 - Rekening titipan asal tidak muncul sebagai tujuan transfer ke SELF atau rekening cicilan.
 

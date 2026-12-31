@@ -243,6 +243,10 @@ reconcileAccounts(opts) {
 reconcileSelisih() {
   const result = { synced: 0 };
   if (typeof D === 'undefined' || !D || !Array.isArray(D.debts)) return result;
+  // S3621: porsi holding "Nominal tetap" disesuaikan dulu, baru utang ⚡ membaca sisanya.
+  if (typeof Investment !== 'undefined') {
+    try { TitipanSync.syncNominalTetap(); } catch (e) { console.warn('syncNominalTetap gagal', e); }
+  }
   const owners = new Set();
   D.debts.forEach((d) => { if (d && d.selisihTitipan === true && (d.lunas !== true || d.selisihAutoLunas === true) && d.autoTitipanOwnerId != null && d.autoTitipanOwnerId !== '') owners.add(String(d.autoTitipanOwnerId)); });
   if (!owners.size) return result;
@@ -254,6 +258,160 @@ reconcileSelisih() {
   return result;
 },
 
+
+  // S3621 — NOMINAL TETAP (per holding, opt-in). Kenapa: cukup perbarui nilai Bibit; modal = saldo, hak pemilik =
+  // dana pokok dikurangi yang sudah tercatat dipakai/dikembalikan/dipinjam/ditaruh di holding lain (jadi tidak dobel).
+  // Nilai > hak: kelebihan = porsi SELF. Nilai < hak: porsi SELF nol, kekurangan dicatat baris utang ⚡ yang sudah ada.
+  nominalTetapPlan(h, price) {
+    const api = typeof DanaTitipanPortfolioAPI !== 'undefined' ? DanaTitipanPortfolioAPI : null;
+    if (!h || !api) return { ok: false, reason: 'Fitur Dana Titipan belum dimuat.' };
+    const base = h.nominalTetap ? h.nominalTetap.owners : Investment.getOwners(h).filter((o) => !o.isSelf);
+    if (!base || !base.length) return { ok: false, reason: 'Holding ini tidak punya pemilik titipan.' };
+    const value = Math.round((Number(h.unit) || 0) * (Number(price != null ? price : h.currentPrice) || 0));
+    if (!(value > 0)) return { ok: false, reason: 'Nilai harus lebih dari 0.' };
+    const proj = api.build();
+    const rows = [];
+    for (const b of base) {
+      const o = proj.owners.find((x) => String(x.ownerId) === String(b.ownerId));
+      if (!o || o.principalAmount == null) return { ok: false, reason: 'Isi dulu dana pokok titipan ' + b.ownerName + '.' };
+      const here = o.holdings.filter((x) => !x.linkedAssetId && String(x.holdingId) === String(h.id)).reduce((s, x) => s + x.allocatedPrincipal, 0);
+      const nominal = Math.max(0, Math.round((o.estimatedUnallocated || 0) - (o.overAllocatedAmount || 0) + here));
+      rows.push({ ownerId: b.ownerId, ownerName: b.ownerName, nominal });
+    }
+    const total = rows.reduce((s, r) => s + r.nominal, 0);
+    let used = 0;
+    rows.forEach((r, i) => {
+      r.bagian = total <= value ? r.nominal : (i === rows.length - 1 ? value - used : Math.round((value * r.nominal) / total));
+      used += r.bagian;
+      r.kurang = r.nominal - r.bagian;
+      r.catat = r.kurang < TitipanSync.AMBANG ? 0 : r.kurang; // S3622: selisih receh tidak jadi catatan
+    });
+    return { ok: true, value, total, saya: Math.max(0, value - total), kurang: Math.max(0, total - value), rows };
+  },
+
+  AMBANG: 1000,
+
+  // nominalTetapAktif(ownerId) — pemilik ini sedang dijaga mode Nominal tetap?
+  nominalTetapAktif(ownerId) {
+    return typeof D !== 'undefined' && !!D && Array.isArray(D.investments)
+      && D.investments.some((h) => h && h.nominalTetap && h.nominalTetap.owners.some((o) => String(o.ownerId) === String(ownerId)));
+  },
+
+  // nominalTetapEffect(h, price) — S3622, baca-saja: utang lama yang berubah dan efek ke Kekayaan Bersih.
+  nominalTetapEffect(h, price) {
+    const plan = TitipanSync.nominalTetapPlan(h, price);
+    if (!plan.ok || typeof Debt === 'undefined' || typeof Debt.sisaDebtRows !== 'function') return { ok: false };
+    const before = typeof MultiOwnerEngine !== 'undefined' ? MultiOwnerEngine.selfOwnedValue(h, Investment.holdingValue(h)) : 0;
+    let kb = plan.saya - before;
+    const changes = [];
+    plan.rows.forEach((r) => {
+      const lama = Debt.sisaDebtRows(r.ownerId).filter((d) => !d.lunas).reduce((s, d) => s + (Number(d.nilai) || 0), 0);
+      kb += lama - r.catat;
+      if (lama > 0 && Math.round(lama) !== r.catat) changes.push({ name: r.ownerName, from: Math.round(lama), to: r.catat });
+    });
+    return { ok: true, plan, changes, kb: Math.round(kb) };
+  },
+
+  // _applyNominalTetap(h) — tulis modal = nilai dan porsi sesuai rencana; true bila ada yang berubah.
+  _applyNominalTetap(h) {
+    const plan = TitipanSync.nominalTetapPlan(h);
+    if (!plan.ok) return false;
+    // porsi 0 ditolak MultiOwnerEngine; porsi sangat kecil menjaga pemilik tetap tercatat (nilai Rp0).
+    const owners = plan.rows.map((r) => ({ ownerId: r.ownerId, ownerName: r.ownerName, isSelf: false, porsi: Number(Math.max(0.0000001, (r.bagian / plan.value) * 100).toFixed(10)) }));
+    const rest = Number((100 - owners.reduce((s, o) => s + o.porsi, 0)).toFixed(10));
+    if (plan.saya > 0 && rest > 0) owners.push({ ownerId: 'SELF', ownerName: 'Milik Sendiri', isSelf: true, porsi: rest });
+    else { const big = owners.reduce((a, b) => (b.porsi > a.porsi ? b : a)); big.porsi = Number((big.porsi + rest).toFixed(10)); }
+    const same = h.avgPrice === h.currentPrice && JSON.stringify((h.owners || []).map((o) => [o.ownerId, o.porsi])) === JSON.stringify(owners.map((o) => [o.ownerId, o.porsi]));
+    if (same) return false;
+    Investment._stampTitipanTargets(h);
+    h.owners = owners;
+    h.avgPrice = h.currentPrice;
+    Investment._syncTitipanDebt(h);
+    return true;
+  },
+
+  // syncNominalTetap() — dipanggil dari gerbang save() lewat TitipanSync.reconcileSelisih(); tidak memanggil save().
+  syncNominalTetap() {
+    if (typeof D === 'undefined' || !D || !Array.isArray(D.investments)) return 0;
+    return D.investments.filter((h) => h && h.nominalTetap).reduce((n, h) => n + (TitipanSync._applyNominalTetap(h) ? 1 : 0), 0);
+  },
+
+  // nominalTetapCheck(h) — syarat menyalakan; {ok, reason, plan}.
+  nominalTetapCheck(h, price) {
+    const no = (reason) => ({ ok: false, reason });
+    if (!h) return no('Holding tidak ditemukan.');
+    const others = Investment.getOwners(h).filter((o) => !o.isSelf);
+    if (!Array.isArray(h.owners) || !others.length) return no('Atur dulu pemilik titipan lewat Atur Porsi.');
+    if (others.some((o) => Investment.getOwnerSettlement(h, o.ownerId) === 'milik')) return no('Ada pemilik berstatus "Milik Sendiri Pemilik Ini".');
+    for (const o of others) {
+      const clash = D.investments.find((x) => x !== h && x.nominalTetap && x.nominalTetap.owners.some((b) => String(b.ownerId) === String(o.ownerId)));
+      if (clash) return no(o.ownerName + ' sudah memakai Nominal tetap di ' + clash.name + '.');
+      if (typeof Debt === 'undefined' || typeof Debt.sisaDebtRows !== 'function') return no('Buku Utang belum dimuat.');
+      const rows = Debt.sisaDebtRows(o.ownerId);
+      // S3623: baris sisa mode ini (belum diubah sejak dimatikan) dipakai lagi otomatis.
+      const autos = rows.filter((d) => d.selisihTitipan === true || TitipanSync._sisaUtuh(d)).length;
+      if (autos > 1) return no('Ada lebih dari satu utang ⚡ untuk ' + o.ownerName + '.');
+      // utang manual bisa jadi kekurangan yang sama -> pengguna harus memutuskan dulu, supaya tidak dobel.
+      if (rows.length && !autos) return no('Ada utang manual ' + o.ownerName + ' di Buku Utang. Aktifkan ⚡ pada baris itu atau hapus dulu.');
+    }
+    const plan = TitipanSync.nominalTetapPlan(h, price);
+    return plan.ok ? { ok: true, reason: '', plan } : no(plan.reason);
+  },
+
+  _sisaUtuh(d) {
+    return !!d.nominalTetapSisa && d.nominalTetapSisa.nilai === d.nilai;
+  },
+
+  // setNominalTetap(id, on) — matikan = porsi, harga rata-rata, dan kunci semula dipulihkan; baris utang buatan mode dihapus.
+  setNominalTetap(id, on) {
+    const h = Investment.getHolding(id);
+    if (!h) throw new Error('Holding tidak ditemukan');
+    if (!!on === !!h.nominalTetap) return h;
+    if (on) {
+      const chk = TitipanSync.nominalTetapCheck(h);
+      if (!chk.ok) throw new Error(chk.reason);
+      Investment._stampTitipanTargets(h);
+      const owners = Investment.getOwners(h);
+      h.nominalTetap = {
+        sejak: todayStr(), avgPrice0: h.avgPrice, owners0: owners.map((o) => ({ ...o })),
+        ownerLock0: h.ownerLock ? { ...h.ownerLock } : null,
+        owners: owners.filter((o) => !o.isSelf).map((o) => ({ ownerId: o.ownerId, ownerName: o.ownerName })), rowIds: [],
+      };
+      delete h.ownerLock;
+      TitipanSync._applyNominalTetap(h);
+      h.nominalTetap.owners.forEach((o) => {
+        const sisa = Debt.sisaDebtRows(o.ownerId).find((d) => TitipanSync._sisaUtuh(d));
+        if (sisa) {
+          if (sisa.nominalTetapSisa.buatan) h.nominalTetap.rowIds.push(sisa.id);
+          BillDebtPiutangCanonicalWriter.updateById('debts', sisa.id, (r) => { r.selisihTitipan = true; delete r.nominalTetapSisa; });
+          return;
+        }
+        if (Debt.sisaDebtRows(o.ownerId).some((d) => d.selisihTitipan === true)) return;
+        const rowId = uid();
+        BillDebtPiutangCanonicalWriter.add('debts', { id: rowId, name: o.ownerName, jenis: 'lainnya', nilai: 0, bunga: 0, cicilanBulanan: 0, tanggal: todayStr(), jatuhTempo: '', catatan: 'Kekurangan nominal tetap: ' + h.name, assetId: '', lunas: true, selisihAutoLunas: true, selisihTitipan: true, autoTitipanOwnerId: o.ownerId });
+        h.nominalTetap.rowIds.push(rowId);
+      });
+    } else {
+      const cfg = h.nominalTetap;
+      Investment._stampTitipanTargets(h);
+      delete h.nominalTetap;
+      h.avgPrice = cfg.avgPrice0;
+      h.owners = cfg.owners0;
+      if (cfg.ownerLock0) h.ownerLock = cfg.ownerLock0;
+      Investment._syncTitipanDebt(h);
+      // S3622: kekurangan yang masih ada tetap tercatat sebagai utang manual; hanya baris buatan yang kosong dibuang.
+      const milik = cfg.owners.map((o) => String(o.ownerId));
+      D.debts.filter((d) => d.selisihTitipan === true && milik.indexOf(String(d.autoTitipanOwnerId)) !== -1 && !d.lunas && Number(d.nilai) > 0)
+        .forEach((d) => BillDebtPiutangCanonicalWriter.updateById('debts', d.id, (r) => {
+          r.nominalTetapSisa = { nilai: r.nilai, buatan: cfg.rowIds.indexOf(r.id) !== -1 };
+          r.selisihTitipan = false; r.selisihAutoLunas = false;
+        }));
+      BillDebtPiutangCanonicalWriter.removeByPredicate('debts', (d) => d.selisihTitipan === true && cfg.rowIds.indexOf(d.id) !== -1);
+    }
+    if (typeof DanaTitipanPortfolioAPI !== 'undefined') Investment.getOwners(h).filter((o) => !o.isSelf).forEach((o) => DanaTitipanPortfolioAPI.syncSelisihDebt(o.ownerId));
+    if (typeof save === 'function') save();
+    return h;
+  },
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = TitipanSync;

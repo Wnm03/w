@@ -759,6 +759,10 @@ canSelisih(d){
 if(!d||!d.autoTitipanOwnerId||d.autoTxId!=null||d.linkedAssetId||d.linkedInvestmentId||d.linkedAccountId||d.autoTitipanBorrowingId!=null||d.renovBagiProjectId!=null)return false;
 return d.lunas!==true||d.selisihAutoLunas===true;
 },
+// S3622: baris ⚡ milik pemilik yang sedang Nominal tetap tidak boleh diubah/dimatikan/dihapus manual.
+nominalTetapTerkunci(d){
+return !!d&&d.selisihTitipan===true&&typeof TitipanSync!=='undefined'&&TitipanSync.nominalTetapAktif(d.autoTitipanOwnerId);
+},
 sisaDebtRows(ownerId){
 return (D.debts||[]).filter(d=>d&&String(d.autoTitipanOwnerId)===String(ownerId)&&Debt.canSelisih(d));
 },
@@ -787,6 +791,7 @@ async toggleSelisih(id){
 const d=(D.debts||[]).find(x=>x&&sameId(x.id,id));
 if(!d||!Debt.canSelisih(d)||typeof DanaTitipanPortfolioAPI==='undefined')return false;
 const on=d.selisihTitipan!==true;
+if(!on&&Debt.nominalTetapTerkunci(d)){toast('⚠️ Matikan dulu "Nominal tetap" di holding-nya. Selama aktif, ubah nilai Bibit saja.',4200);return false;}
 if(on){
 const st=DanaTitipanPortfolioAPI.selisihDebtStatus(d.autoTitipanOwnerId);
 if(st.status==='NO_OWNER'||st.status==='PRINCIPAL_NOT_SET'){toast('⚠️ Isi dulu dana pokok titipan pemilik ini.');return false;}
@@ -919,6 +924,7 @@ if(!d){toast('⚠️ Utang tidak ditemukan, coba tutup dan buka lagi');return;}
 // R20 T11 (I8): utang bagi hasil proyek renovasi hanya boleh ditandai lunas lewat Pencairan Final (laba benar-benar berpindah ke rekening penerima).
 // Menandai lunas manual sebelum itu menghilangkan hak dari kartu Dana Titipan padahal uangnya masih di rekening proyek. Membuka kembali (lunas -> belum) tetap boleh.
 if(d.renovBagiProjectId!=null&&Debt._lunasState===true&&d.lunas!==true){const _bhPr=(D.renovProjects||[]).find(x=>x&&sameId(x.id,d.renovBagiProjectId));if(_bhPr&&!_bhPr.pencairanFinal){toast('⚠️ Laba proyek ini belum dicairkan. Tandai lunas lewat Pencairan Final di proyek renovasi, bukan manual.',4200);return false;}}
+if(Debt.nominalTetapTerkunci(d)&&(nilai!==Math.round(Number(d.nilai)||0)||Debt._lunasState!==!!d.lunas)){toast('⚠️ Matikan dulu "Nominal tetap" di holding-nya. Selama aktif, ubah nilai Bibit saja.',4200);return false;}
 if(d.autoTitipanBorrowingId!=null){toast('⚠️ Utang transfer Dana Titipan hanya dapat dilunasi melalui catatan cicilan Dana Titipan.');return false;}
 if(_bdpTitipanPinjamTxAlive(d)||d.renovBagiProjectId!=null){
 BillDebtPiutangCanonicalWriter.updateById('debts',d.id,d0=>{d0.lunas=Debt._lunasState;});
@@ -1010,6 +1016,7 @@ BillDebtPiutangCanonicalWriter.updateById('debts',d.id,d0=>{d0.billId=bill.id;})
 async delete(id){
 if(typeof _financeMutationBlockedByStaleState==='function'&&_financeMutationBlockedByStaleState())return false;
 const d=D.debts.find(x=>sameId(x.id,id));
+if(Debt.nominalTetapTerkunci(d)){toast('⚠️ Matikan dulu "Nominal tetap" di holding-nya. Selama aktif, ubah nilai Bibit saja.',4200);return false;}
 // S2896: utang bagian bagi hasil proyek (renovBagiProjectId) dibuat & diselaraskan otomatis dari ledger laba; hanya status lunas yang boleh diubah.
 if(d&&d.autoTitipanBorrowingId!=null){if(typeof toast==='function')toast('Utang transfer Dana Titipan tidak bisa dihapus terpisah. Hapus transfer sumber dari Keuangan (hanya jika belum ada cicilan) atau kelola lewat menu Dana Titipan.',4200);return false;}
 if(d&&d.renovBagiProjectId!=null){

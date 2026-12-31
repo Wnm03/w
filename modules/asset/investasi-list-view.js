@@ -315,9 +315,13 @@ const InvestmentListUI = {
     const prev = Number(h.currentPrice);
     if (!(prev > 0) || !(next > 0) || next === prev) return null;
     const ratio = next / prev;
+    // S3621: saldo "Nominal tetap" wajar naik-turun; hanya perubahan besar (kemungkinan salah ketik) yang ditanyakan.
+    const nomChk = typeof document !== 'undefined' ? document.getElementById('investNominalTetap') : null;
+    if (h.nominalTetap || (nomChk && nomChk.checked === true && InvestmentListUI.editId === h.id)) return Math.abs(ratio - 1) > 0.25 ? 'Saldo berubah jauh (' + fmt(prev) + ' → ' + fmt(next) + '). Tetap simpan?' : null;
     const pu = typeof Investment.reksaSubType === 'function' && Investment.reksaSubType(h) === 'Pasar Uang';
     const pct = (Math.abs(ratio - 1) * 100).toFixed(1).replace('.', ',');
     const sama = fmt(prev) + ' → ' + fmt(next) + '). Tetap simpan?';
+    if (pu && ratio > 1.1) return 'Reksa dana pasar uang jarang naik sebesar ini. Harga naik ' + pct + '% (' + sama;
     if (pu && ratio < 0.99) return 'Reksa dana pasar uang jarang turun. Harga turun ' + pct + '% (' + sama;
     if (!pu && Math.abs(ratio - 1) > 0.25) return 'Harga ' + (ratio < 1 ? 'turun ' : 'naik ') + pct + '% dalam satu update (' + sama;
     return null;
@@ -912,6 +916,74 @@ const InvestmentListUI = {
     if (nxt) nxt.value = (h && h.nextPayoutDate) || '';
     InvestmentListUI._toggleExtraFields();
   },
+  // S3621 — centang "Nominal tetap" + pratinjau, disisipkan di bawah Harga Saat Ini (markup modal statis tidak diubah).
+  _mountNominalTetap(h) {
+    const cur = document.getElementById('investCurrentPrice');
+    if (!cur || !cur.parentNode || typeof document.createElement !== 'function') return;
+    let box = document.getElementById('investNominalFg');
+    if (!box || !document.getElementById('investNominalTetap')) {
+      if (typeof cur.parentNode.insertAdjacentElement !== 'function') return;
+      box = document.createElement('div');
+      box.id = 'investNominalFg';
+      box.className = 'fg';
+      box.innerHTML = '<label style="display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer"><input type="checkbox" id="investNominalTetap" style="width:20px;height:20px"> <span>Nominal tetap (nilai = saldo)</span></label><div id="investNominalPreview" style="font-size:12px;line-height:1.6;color:var(--text2)"></div>';
+      cur.parentNode.insertAdjacentElement('afterend', box);
+      if (typeof cur.addEventListener === 'function') cur.addEventListener('input', () => InvestmentListUI._previewNominalTetap());
+      const chk = document.getElementById('investNominalTetap');
+      if (chk && typeof chk.addEventListener === 'function') chk.addEventListener('change', () => InvestmentListUI._previewNominalTetap());
+    }
+    const show = !!(h && (h.nominalTetap || Investment.getOwners(h).some((o) => !o.isSelf)));
+    if (box.style) box.style.display = show ? '' : 'none';
+    const chk = document.getElementById('investNominalTetap');
+    if (chk) chk.checked = !!(h && h.nominalTetap);
+    InvestmentListUI._previewNominalTetap();
+  },
+  _previewNominalTetap() {
+    const out = document.getElementById('investNominalPreview');
+    const chk = document.getElementById('investNominalTetap');
+    if (!out || !chk) return;
+    const h = InvestmentListUI.editId ? Investment.getHolding(InvestmentListUI.editId) : null;
+    if (!h || !chk.checked) { out.innerHTML = h && h.nominalTetap ? 'Akan dimatikan saat Simpan.' : ''; return; }
+    const curEl = document.getElementById('investCurrentPrice');
+    const price = typeof parseMoneyID === 'function' ? parseMoneyID(curEl ? curEl.value : '') : Number(curEl && curEl.value);
+    const res = h.nominalTetap ? TitipanSync.nominalTetapPlan(h, price) : TitipanSync.nominalTetapCheck(h, price);
+    const plan = h.nominalTetap ? res : res.plan;
+    const eff = TitipanSync.nominalTetapEffect(h, price);
+    const effText = eff.ok ? InvestmentListUI._nominalEffectText(eff).map(escapeHtml).join('<br>') : '';
+    if (!res.ok) { out.innerHTML = '⚠️ ' + escapeHtml(res.reason) + (effText ? '<br>Jika diteruskan:<br>' + effText : ''); return; }
+    const age = typeof Investment.priceAgeDays === 'function' ? Investment.priceAgeDays(h) : null;
+    out.innerHTML = InvestmentListUI._nominalText(plan).map(escapeHtml).join('<br>') + '<br>' + effText
+      + (age == null ? '' : '<br>Terakhir diperbarui ' + (age ? age + ' hari lalu' : 'hari ini') + (age > 7 ? ' ⚠️' : ''));
+  },
+  _nominalText(plan) {
+    return ['Nilai ' + fmt(plan.value) + ' · Hak pemilik ' + fmt(plan.total), 'Porsi saya: ' + fmt(plan.saya)]
+      .concat(plan.rows.map((r) => 'Kekurangan ' + r.ownerName + ': ' + fmt(r.catat)));
+  },
+  _nominalEffectText(eff) {
+    const p = eff.plan;
+    const receh = p.rows.reduce((s, r) => s + r.kurang - r.catat, 0);
+    return eff.changes.map((c) => 'Utang lama ' + c.name + ': ' + fmt(c.from) + ' → ' + fmt(c.to))
+      .concat('Efek ke Kekayaan Bersih: ' + (eff.kb > 0 ? '+' : eff.kb < 0 ? '−' : '') + fmt(Math.abs(eff.kb)))
+      .concat('Cek: hak ' + fmt(p.total) + ' − kurang ' + fmt(p.kurang) + ' + saya ' + fmt(p.saya) + ' = nilai ' + fmt(p.value))
+      .concat(receh ? ['Selisih ' + fmt(receh) + ' (di bawah Rp1.000) tidak dicatat.'] : []);
+  },
+  async _applyNominalToggle(id, on) {
+    const h = Investment.getHolding(id);
+    if (!h || !!h.nominalTetap === on) return false;
+    let msg = 'Matikan Nominal tetap? Porsi, harga rata-rata, dan kunci semula dipulihkan; kekurangan yang masih ada tetap tercatat sebagai utang manual.';
+    if (on) {
+      const chk = TitipanSync.nominalTetapCheck(h);
+      if (!chk.ok) { toast('⚠️ ' + chk.reason); return false; }
+      msg = 'Nyalakan Nominal tetap? Harga rata-rata mengikuti nilai (untung/rugi holding ini jadi nol). '
+        + InvestmentListUI._nominalText(chk.plan).concat(InvestmentListUI._nominalEffectText(TitipanSync.nominalTetapEffect(h))).join('. ') + '.';
+    }
+    if (!await askConfirm(msg, { okText: on ? 'Ya, Nyalakan' : 'Ya, Matikan', danger: false })) return false;
+    try { TitipanSync.setNominalTetap(id, on); } catch (e) { toast('⚠️ ' + e.message); return false; }
+    InvestmentListUI.render();
+    if (typeof renderKekayaanBersih === 'function') renderKekayaanBersih();
+    if (typeof renderDebtList === 'function') renderDebtList();
+    return true;
+  },
   _toggleExtraFields() {
     const jenisEl = document.getElementById('investJenis');
     const t = jenisEl ? jenisEl.value : '';
@@ -959,6 +1031,7 @@ const InvestmentListUI = {
     if (notesEl) notesEl.value = h ? (h.notes || '') : '';
     // Harga otomatis (opt-in): kotak dinamis di bawah "Harga Saat Ini".
     if (typeof InvestmentPriceUI !== 'undefined') InvestmentPriceUI.mountInModal(h);
+    try { InvestmentListUI._mountNominalTetap(h); } catch (err) { console.warn('Nominal tetap', err); }
     // investPurchaseDate (s476a2) — opsional, dipakai Investment.holdingYieldPct() utk
     // hitung CAGR holding ini (lihat docs/s476-PLAN-migrate-investasi-to-holdings.md, bagian
     // AUDIT ROI/CAGR). Kosong = CAGR holding ini tidak bisa dihitung (sama pola a.tanggal
@@ -1282,11 +1355,15 @@ const InvestmentListUI = {
       const ex = InvestmentListUI._readExtraFields();
       if (h && ex) Investment.updateHolding(h.id, ex);
     } catch (err) { /* abaikan */ }
+    // S3621: baca centang sebelum modal ditutup; pastikan porsi mengikuti nilai baru.
+    const nomEl = InvestmentListUI.editId ? document.getElementById('investNominalTetap') : null;
+    if (h && h.nominalTetap && TitipanSync.syncNominalTetap() && typeof save === 'function') save();
     closeModal('investmentModal');
     InvestmentListUI.render();
     if (typeof renderKekayaanBersih === 'function') renderKekayaanBersih();
     if (typeof hitungZakatMaal === 'function') hitungZakatMaal();
     if (typeof AIBus !== 'undefined') AIBus.emit('investment.updated', { holdingId: h && h.id });
+    if (h && nomEl && !!nomEl.checked !== !!h.nominalTetap) InvestmentListUI._applyNominalToggle(h.id, !!nomEl.checked).catch((e) => console.warn(e));
     toast('✅ Holding tersimpan');
     // Harga otomatis: tulis konfigurasi lalu ambil harga langsung (async, tidak memblokir; gagal = harga manual tetap).
     if (h && typeof InvestmentPriceUI !== 'undefined') {
@@ -1301,7 +1378,12 @@ const InvestmentListUI = {
   async deleteFromModal() {
     const targetId = InvestmentListUI.editId;
     if (!targetId || typeof Investment === 'undefined') return;
-    if (!await askConfirm('Hapus holding investasi ini? Riwayat transaksi & entry Buku Utang titipan yang tertaut ikut terhapus.', { okText: 'Ya, Hapus' })) return;
+    const target = Investment.getHolding(targetId);
+    if (target && target.nominalTetap) { toast('⚠️ Matikan dulu "Nominal tetap" sebelum menghapus.'); return; }
+    // S3621: menghapus holding menaikkan utang ⚡ sebesar modal yang hilang -> diberi tahu dulu.
+    const autoNaik = target && typeof Debt !== 'undefined' && typeof Debt.sisaDebtRows === 'function'
+      && Investment.getOwners(target).some((o) => !o.isSelf && Debt.sisaDebtRows(o.ownerId).some((d) => d.selisihTitipan === true));
+    if (!await askConfirm('Hapus holding investasi ini? Riwayat transaksi & entry Buku Utang titipan yang tertaut ikut terhapus.' + (autoNaik ? ' Utang ⚡ pemiliknya akan naik sebesar modal holding ini.' : ''), { okText: 'Ya, Hapus' })) return;
     Investment.deleteHolding(targetId);
     InvestmentListUI.editId = null;
     closeModal('investmentModal');

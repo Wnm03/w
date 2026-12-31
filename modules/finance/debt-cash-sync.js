@@ -69,7 +69,8 @@ const DebtCashSync = (function () {
   function _hasLinked(r) { return r.linkedTxId != null && _txAlive(r.linkedTxId); }
   function _hasPayoff(r) { return r.linkedPayoffTxId != null && _txAlive(r.linkedPayoffTxId); }
   // Manual murni: tidak punya transaksi sumber / tagihan sumber.
-  function _manual(kind, r) { return _baseOk(kind, r) && r.autoTxId == null && r.autoBillId == null && !_hasLinked(r); }
+  function _locked(kind, r) { return kind !== 'piutang' && typeof Debt !== 'undefined' && !!Debt.nominalTetapTerkunci && Debt.nominalTetapTerkunci(r); }
+  function _manual(kind, r) { return !_locked(kind, r) && _baseOk(kind, r) && r.autoTxId == null && r.autoBillId == null && !_hasLinked(r); }
   function lunasFlowEligible(kind, r) { return _manual(kind, r) && !_hasPayoff(r) && !!defaultAccountId(); }
   function originEligible(kind, r) { return _manual(kind, r) && !!defaultAccountId(); }
   function payoffEligible(kind, r) {

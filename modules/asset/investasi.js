@@ -440,6 +440,7 @@ const Investment = {
   setOwnerLock(id, lock) {
     const h = Investment.getHolding(id);
     if (!h) throw new Error('Holding tidak ditemukan');
+    if (h.nominalTetap) throw new Error('Matikan dulu "Nominal tetap" di holding ini.');
     Investment._stampTitipanTargets(h);
     const owners = Investment.getOwners(h);
     const clean = {};
@@ -479,6 +480,7 @@ const Investment = {
   setOwners(id, owners) {
     const h = Investment.getHolding(id);
     if (!h) throw new Error('Holding tidak ditemukan');
+    if (h.nominalTetap) throw new Error('Matikan dulu "Nominal tetap" di holding ini.');
     if (typeof MultiOwnerEngine === 'undefined') throw new Error('MultiOwnerEngine belum dimuat');
     Investment._stampTitipanTargets(h); // S19-E #66c: sebelum porsi/pemilik berubah
     const writer = typeof OwnershipCanonicalWriter !== 'undefined' ? OwnershipCanonicalWriter : null;
@@ -535,6 +537,7 @@ const Investment = {
   setOwnerSettlement(id, ownerId, settlement) {
     const h = Investment.getHolding(id);
     if (!h) throw new Error('Holding tidak ditemukan');
+    if (h.nominalTetap) throw new Error('Matikan dulu "Nominal tetap" di holding ini.');
     if (typeof ownerId !== 'string' || !ownerId.trim()) throw new Error('ownerId wajib diisi');
     const norm = settlement === 'milik' ? 'milik' : 'titipan';
     Investment._stampTitipanTargets(h); // S19-E #66c: sebelum status titipan/milik berubah
@@ -925,6 +928,7 @@ const Investment = {
     const h = Investment.getHolding(investmentId);
     if (!h) throw new Error('Holding tidak ditemukan');
     if (!['beli', 'jual', 'dividen'].includes(type)) throw new Error('Jenis transaksi tidak valid');
+    if (h.nominalTetap && type !== 'dividen') throw new Error('Matikan dulu "Nominal tetap". Selama aktif, uang masuk/keluar cukup lewat ubah nilai.'); // S3623: cegah nilai ganda
     const txDate = date || _invToday();
     if (!_invValidTxDate(txDate)) throw new Error('Tanggal transaksi tidak valid atau terlalu jauh di masa depan');
     const txQty = (type === 'beli' || type === 'jual') ? Number(qty) : 0;
@@ -991,7 +995,7 @@ const Investment = {
     if ((D.investmentOwnerAllocations || []).some((row) => row && String(row.sourceTxId) === String(id))) {
       throw new Error('Transaksi tidak dapat dihapus karena sudah memiliki riwayat alokasi laba/rugi pemilik');
     }
-    const h = Investment.getHolding(tx.investmentId);
+    const h = Investment.getHolding(tx.investmentId);  if (h && h.nominalTetap && (tx.type === 'beli' || tx.type === 'jual')) throw new Error('Matikan dulu "Nominal tetap". Selama aktif, uang masuk/keluar cukup lewat ubah nilai.');
     const remaining = (D.investmentTx || []).filter(t => String(t.id) !== String(id));
     // R8 #56: jangan hapus pembelian bila transaksi jual sesudahnya jadi kekurangan unit.
     if ((tx.type === 'beli' || tx.type === 'jual') && !_invChronologyCheck(remaining).ok) throw new Error('Transaksi tidak dapat dihapus karena riwayat jual setelahnya membutuhkan unit dari transaksi ini');
