@@ -51,15 +51,9 @@ const DanaTitipanOwnerMovementUI = {
     const active = (D.titipanBorrowings || []).filter((b) => b && (D.debts || []).some((d) => d && String(d.id) === String(b.debtId) && !d.lunas && Number(d.nilai) > 0));
     el.querySelector('#titipanOwnerMovementReversal').innerHTML = this._options(DanaTitipanOwnerMovementAPI.getActiveReallocations(), (m) => m.id, (m) => `${m.fromOwnerName} → ${m.toOwnerName} — ${typeof fmtFull === 'function' ? fmtFull(m.amount) : m.amount} — ${m.date}`);
     el.querySelector('#titipanOwnerMovementBorrow').innerHTML = this._options(active, (b) => b.id, (b) => `${b.ownerName} — sisa ${typeof fmtFull === 'function' ? fmtFull((D.debts || []).find(d => String(d.id) === String(b.debtId)).nilai) : b.amount}${DanaTitipanOwnerMovementAPI.getBorrowingSourceAccount(b) ? '' : ' — ⚠ rekening asal tidak tersedia'}`);
-    const selfAccounts = accounts.filter((a) => DanaTitipanOwnerMovementAPI._selfAccount(a));
-    const pay = el.querySelector('#titipanOwnerMovementPayAcc');
-    pay.innerHTML = this._options(selfAccounts, (a) => a.id, (a) => a.name || a.id);
-    // Default cicilan = rekening SELF dengan saldo terbesar (bukan sekadar yang pertama, yang bisa bersaldo negatif).
-    if (typeof recalcAccBalance === 'function' && selfAccounts.length > 1) {
-      let best = null; let bestBal = -Infinity;
-      selfAccounts.forEach((a) => { const b = Number(recalcAccBalance(a.id)); if (Number.isFinite(b) && b > bestBal) { best = a; bestBal = b; } });
-      if (best) pay.value = String(best.id);
-    }
+    this._populatePay();
+    el.querySelector('#titipanOwnerMovementBorrow').onchange = () => this._populatePay();
+    el.querySelector('#titipanOwnerMovementSource').onchange = () => this._populateDest();
     el.querySelector('#titipanOwnerMovementDate').value = typeof todayStr === 'function' ? todayStr() : new Date().toISOString().slice(0, 10);
     el.querySelector('#titipanOwnerMovementAmount').value = '';
     el.querySelector('#titipanOwnerMovementNote').value = '';
@@ -87,9 +81,34 @@ const DanaTitipanOwnerMovementUI = {
     if (!el) return;
     const accounts = D.accounts || [];
     const sources = accounts.filter((a) => DanaTitipanOwnerMovementAPI._exclusiveTitipanAccount(a, ownerId));
-    const dests = accounts.filter((a) => DanaTitipanOwnerMovementAPI._selfAccount(a));
     el.querySelector('#titipanOwnerMovementSource').innerHTML = this._options(sources, (a) => a.id, (a) => a.name || a.id);
-    el.querySelector('#titipanOwnerMovementDest').innerHTML = this._options(dests, (a) => a.id, (a) => a.name || a.id);
+    this._populateDest();
+  },
+  // S3620: rekening titipan asal tidak boleh jadi tujuan transfer.
+  _populateDest() {
+    const el = document.getElementById(this._modalId);
+    if (!el) return;
+    const source = String(el.querySelector('#titipanOwnerMovementSource').value);
+    const dest = el.querySelector('#titipanOwnerMovementDest');
+    const keep = dest.value;
+    const rows = (D.accounts || []).filter((a) => DanaTitipanOwnerMovementAPI._selfAccount(a) && String(a.id) !== source);
+    dest.innerHTML = this._options(rows, (a) => a.id, (a) => a.name || a.id);
+    if (rows.some((a) => String(a.id) === keep)) dest.value = keep;
+  },
+  // S3620: cicilan tidak boleh dari rekening titipan asal; bawaan = saldo terbesar di antara sisanya.
+  _populatePay() {
+    const el = document.getElementById(this._modalId);
+    if (!el) return;
+    const id = String(el.querySelector('#titipanOwnerMovementBorrow').value);
+    const record = (D.titipanBorrowings || []).find((b) => b && String(b.id) === id);
+    const source = record ? String(record.sourceAccountId) : '';
+    const rows = (D.accounts || []).filter((a) => DanaTitipanOwnerMovementAPI._selfAccount(a) && String(a.id) !== source);
+    const pay = el.querySelector('#titipanOwnerMovementPayAcc');
+    pay.innerHTML = this._options(rows, (a) => a.id, (a) => a.name || a.id);
+    if (typeof recalcAccBalance !== 'function') return;
+    let best = null; let bestBal = -Infinity;
+    rows.forEach((a) => { const b = Number(recalcAccBalance(a.id)); if (Number.isFinite(b) && b > bestBal) { best = a; bestBal = b; } });
+    if (best) pay.value = String(best.id);
   },
   _syncMode() {
     const el = document.getElementById(this._modalId);

@@ -56,15 +56,13 @@ const hold = (g, a, c) => ({ holdingId: 'h' + g, name: 'Majoris', type: 'reksada
 const sihab = (x) => Object.assign({ ownerId: 'o', ownerName: 'mas sihab', allocatedPrincipal: 1673501.7598585547, currentValue: 1700000, gain: 26498.240141445163, holdings: [hold(26498.240141445163, 1673501.7598585547, 1700000)], principalAmount: 1700000, estimatedUnallocated: 26498.240141445305, overAllocatedAmount: 0, allocationStatus: 'OK', usedTotal: 0, returnedTotal: 0, bagiHasilTotal: 0, outstandingPrincipal: 1700000 }, x || {});
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1, a + ' != ' + b);
 
-test('S2905-1. mas sihab: selisih 26.498 diselaraskan -> masuk = kini = pokok 1.700.000, catatan 0, sisa 0', () => {
+test('S2905-1 (S3618). selisih untung tidak mengisi sisa: sisa 26.498 tetap tampil', () => {
   const a = P()._ownerAlign(sihab());
-  near(a.masuk, 1700000); near(a.kini, 1700000); assert.equal(a.catatan, 0); assert.equal(a.sisa, 0); near(a.align, 26498);
+  assert.equal(a.align, 0); near(a.sisa, 26498); near(a.masuk, 1673502); near(a.kini, 1673502); near(a.catatan, 26498);
 });
-test('S2905-2. renov-like: sisa 141.777 ditutup untung positif; rugi lain jadi catatan -13.070; sisa 0', () => {
-  const o = sihab({ ownerName: 'renov', principalAmount: 11000000, allocatedPrincipal: 9424560.6, currentValue: 9553268, gain: 128707.4, estimatedUnallocated: 141777.4,
-    holdings: [hold(141777.4, 8953980.6, 9095758), hold(4289, 200000, 204289), hold(-19917, 170000, 150083), hold(2558, 100580, 103138)] });
-  const a = P()._ownerAlign(o);
-  near(a.masuk, 9566338); near(a.kini, 9566338); near(a.catatan, -13070); assert.equal(a.sisa, 0);
+test('S2905-2 (S3618). renov-like: sisa 141.777 tetap, untung hanya catatan', () => {
+  const a = P()._ownerAlign(sihab({ principalAmount: 11000000, allocatedPrincipal: 9424560.6, currentValue: 9553268, gain: 128707.4, estimatedUnallocated: 141777.4 }));
+  near(a.sisa, 141777); near(a.masuk, 9424561); near(a.catatan, 128707);
 });
 test('S2905-3. sisa yang BUKAN dari untung (uang menganggur) tetap tampil sbg belum teralokasi', () => {
   const a = P()._ownerAlign(sihab({ gain: 0, holdings: [hold(0, 1200000, 1200000)], allocatedPrincipal: 1200000, currentValue: 1200000, estimatedUnallocated: 500000 }));
@@ -82,18 +80,11 @@ test('S2905-5. pokok belum dicatat / OVER_ALLOCATED -> angka mentah', () => {
   assert.equal(v.adj, false); near(v.kini, 1700000);
   assert.equal(p._ownerAlign(null).adj, false);
 });
-test('S2905-6. render: Masuk 1.700.000 -> Kini 1.700.000, "catatan hasil +Rp 0", sisa Rp 0, tanpa untung semu', () => {
+test('S2905-6 (S3618). render: Masuk = biaya tercatat, sisa 26.498 tampil', () => {
   const dom = makeStatefulDom(); const ctx = makeCtx(baseD(), dom); const o = sihab();
   ctx.DanaTitipanPortfolioAPI.build = () => ({ owners: [o], totals: { allocatedPrincipalTotal: o.allocatedPrincipal, currentValueTotal: o.currentValue, gainTotal: o.gain, principalAmountTotal: 1700000, estimatedUnallocatedTotal: o.estimatedUnallocated, overAllocatedTotal: 0, returnedTotalSum: 0, outstandingPrincipalTotal: 1700000 } });
   ctx.DanaTitipanPortfolioPresenter.render();
   const html = dom.getElementById('danaTitipanPortfolioList').innerHTML;
-  assert.match(html, /Masuk holding<\/span> <span class="u-fw700 money">Rp 1700000<\/span>/);
-  assert.match(html, /Kini<\/span> <span class="u-fw700 money">Rp 1700000<\/span>\s*&nbsp;<span class="u-t2 u-fs10">catatan hasil<\/span> <span class="money ">\+Rp 0<\/span>/);
-  assert.match(html, /terpakai Rp 1,7 jt, sisa Rp 0/);
-  assert.match(html, /Catatan Untung-Rugi \(tidak dibagi\)/);
-  assert.match(html, /Termasuk selaras ke pokok[^<]*<\/span><span class="u-fw700 titipan-selisih-pokok">Rp 26498</);
-  const summ = html.slice(html.indexOf('<summary'), html.indexOf('</summary>'));
-  assert.doesNotMatch(summ, /\+Rp 26498/, 'ringkasan pemilik tidak menampilkan untung semu');
-  assert.match(html, /Total Estimasi Belum Teralokasi<\/span>\s*<span class="u-fw700">Rp 0</);
-  assert.doesNotMatch(html, /TitipanExpenseUI\.open" data-args='\[/, 'tombol catat sisa (berargumen jumlah) hilang bila sisa 0');
+  assert.match(html, /Masuk holding<\/span> <span class="u-fw700 money">Rp 1673502<\/span>/);
+  assert.match(html, /Rp 26498/);
 });

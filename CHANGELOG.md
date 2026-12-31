@@ -1,47 +1,22 @@
-## UCP 1.0.0-rc.37 (v61)
-- Kerf/tebal dari varian; lapis HPL dengan lebihan tiap sisi.
+## S3620 — Dana Titipan: rekening transfer dan cicilan (kumulatif di S3619)
+- Rekening titipan asal tidak muncul sebagai tujuan transfer ke SELF atau rekening cicilan.
 
-## UCP 1.0.0-rc.36 (v60)
-- Pilih material / ukuran tersimpan; ukuran dan harga terisi otomatis.
+## S3619 — Dana Titipan: utang otomatis (kumulatif di S3618)
+- Pinjaman ke SELF yang belum lunas mengurangi sisa; tidak lagi terhitung dua kali.
+- Hapus pokok / Lepas Keterikatan: utang otomatis menjadi manual, nominal tetap.
 
-## UCP 1.0.0-rc.35 (v59)
-- Geser manual potongan di Studio.
+## S3618 — Dana Titipan: sisa seragam dan otomatis (kumulatif di S3617)
+- Pengembalian mengurangi sisa dan utang "ikuti sisa".
+- Sisa kartu = sisa utang (pokok saja; keuntungan tidak mengisi sisa).
+- Kartu pemilik: tombol "⚡ Utang ikuti sisa otomatis". Mengubah nilai/status utang secara manual mematikan otomatis.
+- Tombol ganda dirapikan; arah "Utang (lama)" disembunyikan.
 
-## UCP 1.0.0-rc.34 (v58)
-- Geser manual potongan di Kerja Cepat.
+## S3617 — Kartu gabungan utang: daftar tanggal dan nominal di bagian atas
+- Hanya tampilan; data dan total tidak berubah.
 
-## UCP 1.0.0-rc.33 (v57)
-- Saran susunan potong lain, ikuti serat, ukuran panel 2440x1220 otomatis.
-
-## UCP 1.0.0-rc.32 (v56)
-- Impor potongan banyak material dari JSON/XLSX/CSV/TXT di Kerja Cepat dan Studio; foto sebagai acuan.
-
-## UCP 1.0.0-rc.31 (v55) — panel diputar bila lebih hemat
-
-- Perbaikan: lembar baru selalu dimulai dengan part tegak, sehingga kadang memakai lembar lebih banyak (atau part dilaporkan tidak muat). Arah lain sekarang ikut dicoba; arah serat tetap dihormati.
-- Job yang sudah tersimpan tidak berubah: hitung ulang untuk mendapat susunan baru.
-- Cache ucp-shell-v69. Skema database tidak berubah.
-
-## UCP 1.0.0-rc.30 (v54) — Kerja Cepat di satu layar
-
-- Tempel daftar (nama; panjang; lebar; jumlah; material) lalu satu tombol: material baru dibuat, part disimpan, semua material dihitung, job disimpan, RAB tampil.
-- Ukuran dan harga beli per material diisi sekali, lalu diingat.
-- Stok Persediaan dipakai dulu; kekurangannya jadi daftar beli. Persediaan baru bertambah lewat "Sudah dibeli" di job.
-- Cache ucp-shell-v68. Skema database tidak berubah. Alur dan optimizer lama tetap ada.
-
-## UCP 1.0.0-rc.29 (v53) — hitung semua material, unduh gambar
-
-- Layar optimasi: tombol "Hitung semua material" (per material dan jenis) lalu "Simpan semua". Tombol 1D/2D lama tetap ada.
-- Unduh gambar potong sebagai PNG: layar optimasi dan Simulation Studio.
-- Cache ucp-shell-v67. Skema database tidak berubah.
-
-## UCP 1.0.0-rc.28 (v52) — edging per sisi, tempel part, urutan potong di layar
-
-- Part persegi panel: sisi edging panjang/lebar (0–2). Tebal edging material (opsional) mengurangi ukuran potong; kosong = ukuran tidak berubah.
-- Meter edging × harga per meter masuk RAB (kelompok Edging). CSV part: kolom sisi_panjang, sisi_lebar.
-- Simulation Studio: tempel daftar part, cetak lembar operator dan label.
-- Urutan potong bercentang di layar; nama part di gambar; jumlah dan panjang potongan.
-- Cache ucp-shell-v66. Skema database tidak berubah.
+## S3616 — Utang titipan bisa mengikuti sisa dana (otomatis)
+- Buku Utang: tombol "⚡ Ikuti sisa titipan" pada utang titipan manual. Nilainya disesuaikan tiap simpan, tanpa menggerakkan kas.
+- Lunas otomatis dibuka lagi bila sisa muncul kembali. Tes: `tests/s3616-utang-ikut-sisa-titipan.test.js`.
 
 ## S3611 — Shop: hapus/edit dari Transaksi tidak lagi merusak stok, HPP, laba, kas, PO (kumulatif di S3610)
 - Penjualan beretur dan pengeluaran dana retur tidak bisa dihapus/diedit dari Transaksi (diarahkan ke riwayat Shop).

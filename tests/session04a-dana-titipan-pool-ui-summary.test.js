@@ -84,7 +84,7 @@ test('A2. NOT_MIGRATED: tombol "Set Saldo Awal" MUNCUL by default (DanaTitipanPo
   ctx.DanaTitipanPortfolioPresenter.renderInto('sum');
   const html = ctx.document.getElementById('sum').innerHTML;
   assert.match(html, /data-action="DanaTitipanPoolUI\.openSetSaldoAwal"/);
-  assert.match(html, /Set Saldo Awal Dana Titipan/);
+  assert.match(html, /Set Saldo Awal Dana Masuk/);
 });
 
 test('A3. openSetSaldoAwal() -> buka modal sungguhan (Sesi 4 Bagian 2, superseded dari stub Bagian 1; detail lengkap di tests/session04b-dana-titipan-pool-ui-modal.test.js)', () => {

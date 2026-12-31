@@ -754,6 +754,51 @@ if(a.includeInBalance===false)return true;
 return typeof isAccOwnershipSelf==='function'?!isAccOwnershipSelf(a):false;
 }
 const Debt={
+// S3616: utang titipan manual bisa dibuat "otomatis" = nilainya mengikuti sisa hak pemilik (syncSelisihDebt, tanpa gerak kas).
+canSelisih(d){
+if(!d||!d.autoTitipanOwnerId||d.autoTxId!=null||d.linkedAssetId||d.linkedInvestmentId||d.linkedAccountId||d.autoTitipanBorrowingId!=null||d.renovBagiProjectId!=null)return false;
+return d.lunas!==true||d.selisihAutoLunas===true;
+},
+sisaDebtRows(ownerId){
+return (D.debts||[]).filter(d=>d&&String(d.autoTitipanOwnerId)===String(ownerId)&&Debt.canSelisih(d));
+},
+// S3618: tombol di kartu pemilik. Pakai baris utang yang ada; buat baru hanya bila belum ada.
+async aturSisaOtomatis(ownerId){
+if(typeof DanaTitipanPortfolioAPI==='undefined')return false;
+const rows=Debt.sisaDebtRows(ownerId);
+const target=rows.find(d=>d.selisihTitipan===true)||(rows.length===1?rows[0]:null);
+let ok=false;
+if(target)ok=await Debt.toggleSelisih(target.id);
+else if(rows.length>1){toast('⚠️ Ada lebih dari satu utang untuk pemilik ini. Pilih salah satu di Buku Utang (tombol ⚡).');return false;}
+else{
+const st=DanaTitipanPortfolioAPI.selisihDebtStatus(ownerId);
+if(!st.expected){toast('Tidak ada sisa dana untuk dicatat.');return false;}
+if(!await askConfirm(`Catat sisa ${fmtFull(st.expected)} sebagai utang yang mengikuti sisa otomatis? Pakai hanya bila uangnya ada di rekening Anda: Kekayaan Bersih berkurang sebesar itu. Saldo kas tidak berubah.`,{okText:'Ya, Buat',danger:false}))return false;
+if(Debt.sisaDebtRows(ownerId).length)return false;
+const o=DanaTitipanPortfolioAPI.build().owners.find(x=>String(x.ownerId)===String(ownerId));
+BillDebtPiutangCanonicalWriter.add('debts',{id:uid(),name:(o&&o.ownerName)||'Dana Titipan',jenis:'lainnya',nilai:st.expected,bunga:0,cicilanBulanan:0,tanggal:todayStr(),jatuhTempo:'',catatan:'Sisa dana titipan',assetId:'',lunas:false,autoTitipanOwnerId:ownerId,selisihTitipan:true});
+save();Debt.renderList();ok=true;
+toast('⚡ Utang sisa dibuat');
+}
+if(ok&&typeof DanaTitipanPortfolioPresenter!=='undefined'){try{DanaTitipanPortfolioPresenter.render();}catch(e){console.warn(e);}}
+return ok;
+},
+async toggleSelisih(id){
+const d=(D.debts||[]).find(x=>x&&sameId(x.id,id));
+if(!d||!Debt.canSelisih(d)||typeof DanaTitipanPortfolioAPI==='undefined')return false;
+const on=d.selisihTitipan!==true;
+if(on){
+const st=DanaTitipanPortfolioAPI.selisihDebtStatus(d.autoTitipanOwnerId);
+if(st.status==='NO_OWNER'||st.status==='PRINCIPAL_NOT_SET'){toast('⚠️ Isi dulu dana pokok titipan pemilik ini.');return false;}
+if(st.debtId!=null||st.status==='AMBIGUOUS'){toast('⚠️ Pemilik ini sudah punya utang otomatis lain. Cukup satu.');return false;}
+if(!await askConfirm(`Nilai utang ini akan mengikuti sisa dana titipan: ${fmtFull(d.nilai)} → ${fmtFull(st.expected)}. Saldo kas tidak berubah.`,{okText:'Ya, Otomatiskan',danger:false}))return false;
+}else if(!await askConfirm('Matikan otomatis? Nilai terakhir tetap, lalu diubah manual.',{okText:'Ya, Matikan',danger:false}))return false;
+BillDebtPiutangCanonicalWriter.updateById('debts',d.id,r=>{r.selisihTitipan=on;if(!on)r.selisihAutoLunas=false;});
+if(on)DanaTitipanPortfolioAPI.syncSelisihDebt(d.autoTitipanOwnerId);
+save();Debt.renderList();
+toast(on?'⚡ Utang mengikuti sisa dana titipan':'Otomatis dimatikan');
+return true;
+},
 editId:null,
 _lunasState:false,
 // Perkiraan bunga %/tahun per jenis utang (KW-163) — angka umum di pasar Indonesia,
@@ -863,7 +908,7 @@ const dSyncTxAcc=dSyncTxAccEl?dSyncTxAccEl.value:'';
 if(dDoSyncTx&&!dSyncTxAcc){toast('⚠️ Pilih Akun dulu untuk mencatat transaksi arus kas');return;}
 let dLinkedTxId=null;
 if(dDoSyncTx)dLinkedTxId=createPiutangUtangAutoTx('income',nilai,dSyncTxAcc,'Utang',typeof DebtCashSync!=='undefined'?DebtCashSync.note('Utang: ',name,catatan,tanggal):'Utang: '+name,tanggal);
-let d;
+let d,dManualFlag=false;
 if(Debt.editId){
 d=D.debts.find(x=>sameId(x.id,Debt.editId));
 if(!d){toast('⚠️ Utang tidak ditemukan, coba tutup dan buka lagi');return;}
@@ -899,6 +944,9 @@ if(dOrigTx){
 d.linkedPayoffTxId=createPiutangUtangAutoTx('expense',nilai,dOrigTx.accountId,'Utang','Utang lunas: '+name,todayStr());
 }
 }
+// S3618: ubah nilai/status manual mematikan otomatis, supaya angka manual tidak ditimpa saat simpan.
+dManualFlag=d.selisihTitipan===true&&(nilai!==Math.round(Number(d.nilai)||0)||Debt._lunasState!==!!d.lunas);
+if(dManualFlag)Object.assign(d,{selisihTitipan:false,selisihAutoLunas:false});
 BillDebtPiutangCanonicalWriter.updateById('debts',d.id,d0=>Object.assign(d0,{name,jenis,nilai,bunga,cicilanBulanan,tanggal,jatuhTempo,catatan,assetId,lunas:Debt._lunasState}));
 } else {
 d={id:uid(),name,jenis,nilai,bunga,cicilanBulanan,tanggal,jatuhTempo,catatan,assetId,lunas:Debt._lunasState};
@@ -911,7 +959,7 @@ if(_persistOk===false){_bdpAtomicRestore(_snap);toast('⚠️ Utang tidak disimp
 closeModal('debtModal');
 Debt.renderList();renderKekayaanBersih();hitungZakatMaal();renderBillList();checkBills();
 if(typeof AIBus!=="undefined")FinanceEventOutbox.emitOrEnqueue("finance.updated",{kind:"utang",action:(Debt.editId?"edit":"create"),debtId:d.id,amount:nilai});
-toast('✅ Utang tersimpan');
+toast(dManualFlag?'✅ Tersimpan manual. Otomatis dimatikan (nyalakan lagi dengan ⚡).':'✅ Utang tersimpan',4200);
 },
 syncBill(d){
 const shouldHaveBill=!d.lunas&&(d.cicilanBulanan||0)>0;
@@ -1114,6 +1162,7 @@ if(_bdpLinkedTxAlive(d)&&!isTitipanLinked)metaParts.push('🔒 Tercatat otomatis
 const isTxLinked=_bdpLinkedTxAlive(d);
 const isTitipanPinjamTxLinked=_bdpTitipanPinjamTxAlive(d);
 if(isTitipanPinjamTxLinked&&!isTitipanLinked&&!isTxLinked)metaParts.push('🔒 Pinjam Dana Titipan — pokok mengikuti transaksi sumber');
+if(Debt.canSelisih(d))metaParts.push(`<button type="button" class="btn btn-ghost u-fs10" data-stop="1" data-action="Debt.toggleSelisih" data-args="${escapeHtml(JSON.stringify([d.id]))}">${d.selisihTitipan===true?'✋ Matikan otomatis':'⚡ Ikuti sisa titipan'}</button>`);
 if(d.selisihTitipan===true&&d.lunas!==true){let _selSt='';try{if(typeof DanaTitipanPortfolioAPI!=='undefined')_selSt=DanaTitipanPortfolioAPI.selisihDebtStatus(d.autoTitipanOwnerId).status;}catch(_selE){void _selE;}metaParts.push('🔒 Selisih Dana Titipan — nilai otomatis dari hak pokok'+(_selSt==='DRIFT'?' (menunggu sinkron saat simpan)':''));} // S3324
 // FIX (BUG-DEL-TITIPAN): sembunyikan tombol 🗑 utk baris titipan auto-sync,
 // konsisten dengan baris "Cicilan Barang" (billRowsHtml) yang memang sudah

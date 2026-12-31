@@ -73,7 +73,7 @@ function fakeEl() {
   return { innerHTML: '', querySelectorAll: () => [] };
 }
 
-test('A1. estimatedUnallocatedTotal > 0 -> tombol "Catat Dana Keluar" muncul tepat di bawah "Total Estimasi Belum Teralokasi", data-args = nominalnya', () => {
+test('A1 (S3618). tombol ganda "Catat Dana Keluar" sudah dihapus; baris estimasi tetap ada', () => {
   const D = baseD({
     titipanCommitments: [{ ownerId: 'renov', ownerName: 'Renov', principalAmount: 5000000 }],
   });
@@ -85,13 +85,7 @@ test('A1. estimatedUnallocatedTotal > 0 -> tombol "Catat Dana Keluar" muncul tep
   ctx.DanaTitipanPortfolioPresenter._renderNow(el);
   const html = el.innerHTML;
   assert.ok(html.includes('Total Estimasi Belum Teralokasi'));
-  assert.match(html, /data-action="TitipanExpenseUI\.open" data-args='\[5000000\]'/);
-  assert.ok(html.includes('📤 Catat Dana Keluar'));
-  // urutan: baris "Total Estimasi Belum Teralokasi" harus muncul SEBELUM
-  // tombol BARU ini (bukan tombol "💸 Catat Pengeluaran Dana Titipan" lama
-  // di atas daftar owner, yang JUGA data-action="TitipanExpenseUI.open" --
-  // cari kemunculan data-args yg spesifik, bukan string generiknya).
-  assert.ok(html.indexOf('Total Estimasi Belum Teralokasi') < html.indexOf("data-args='[5000000]'"));
+  assert.ok(!html.includes('📤 Catat Dana Keluar'));
 });
 
 test('A2. estimatedUnallocatedTotal = 0 (spent == principal) -> tombol TIDAK muncul', () => {

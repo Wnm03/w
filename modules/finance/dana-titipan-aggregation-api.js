@@ -869,7 +869,10 @@ build() {
       // ber-`titipanLinkId` (anti-doublecount dgn `usedTotal`), jadi
       // ketiga komponen `spent` ini SALING EKSKLUSIF (0 transaksi yang
       // sama terhitung 2x).
-      const spent = o.allocatedPrincipal + usedTotal + o.linkedExpenseTotal + o.renovExpenseTotal;
+      // S3618: pengembalian ikut mengurangi sisa (dan utang "ikuti sisa").
+      // S3619: pinjaman ke SELF yang belum lunas sudah punya baris utang sendiri -- jangan dihitung dua kali.
+      o.borrowedOutstanding = debtsList.reduce((a, d) => a + (d && d.lunas !== true && d.autoTitipanBorrowingId != null && _dtAggIdEq(d.autoTitipanOwnerId, o.ownerId) ? (Number(d.nilai) || 0) : 0), 0);
+      const spent = o.allocatedPrincipal + usedTotal + o.linkedExpenseTotal + o.renovExpenseTotal + (returnedMap.get(String(o.ownerId)) || 0) + o.borrowedOutstanding;
       if (spent > principalAmount) {
         allocationStatus = 'OVER_ALLOCATED';
         estimatedUnallocated = 0;
@@ -900,7 +903,7 @@ build() {
     // S518 §"dana-titipan-portfolio-presenter.js"). FIX SESI
     // PATCH-2026-08-14: tambah `linkedExpenseTotal` ke pengurang (pola sama
     // `estimatedUnallocated` di atas, konsisten definisi "sudah dipakai").
-    o.available = (principalAmount !== null) ? Math.max(0, principalAmount - usedTotal - o.linkedExpenseTotal - o.renovExpenseTotal - returnedTotal) : null;
+    o.available = (principalAmount !== null) ? Math.max(0, principalAmount - usedTotal - o.linkedExpenseTotal - o.renovExpenseTotal - returnedTotal - (o.borrowedOutstanding || 0)) : null;
   });
   owners.sort((a, b) => b.allocatedPrincipal - a.allocatedPrincipal);
 
@@ -1309,7 +1312,7 @@ selisihDebtStatus(ownerId) {
   if (o.estimatedUnallocated == null) return Object.assign(base, { status: 'PRINCIPAL_NOT_SET' });
   const expected = Math.max(0, Math.round(Number(o.estimatedUnallocated) || 0));
   const rows = ((typeof D !== 'undefined' && D && Array.isArray(D.debts)) ? D.debts : [])
-    .filter((d) => d && d.selisihTitipan === true && d.lunas !== true && _dtAggIdEq(d.autoTitipanOwnerId, ownerId));
+    .filter((d) => d && d.selisihTitipan === true && (d.lunas !== true || d.selisihAutoLunas === true) && _dtAggIdEq(d.autoTitipanOwnerId, ownerId));
   if (rows.length > 1) return Object.assign(base, { expected, status: 'AMBIGUOUS' });
   if (!rows.length) return Object.assign(base, { expected, status: expected > 0 ? 'MISSING' : 'OK' });
   const current = Math.round(Number(rows[0].nilai) || 0);
@@ -1323,8 +1326,11 @@ syncSelisihDebt(ownerId) {
   if (!W || typeof W.updateById !== 'function') return Object.assign({ changed: false }, st, { status: 'NO_WRITER' });
   const mutate = (r) => {
     r.nilai = st.expected;
-    if (st.expected === 0) r.lunas = true;
-    r.catatan = String(r.catatan || '') + ' | Disinkronkan otomatis: Rp' + st.current + ' -> Rp' + st.expected + ' (estimatedUnallocated).';
+    // S3616: lunas otomatis (sisa 0) dibuka lagi bila sisa muncul kembali (mis. transaksi dihapus).
+    r.lunas = st.expected === 0;
+    r.selisihAutoLunas = st.expected === 0;
+    // S3618: satu jejak sinkron saja, catatan manual tidak disentuh dan tidak terus memanjang.
+    r.catatan = String(r.catatan || '').replace(/ \| Disinkronkan otomatis: Rp-?\d+ -> Rp-?\d+ \(estimatedUnallocated\)\./g, '') + ' | Disinkronkan otomatis: Rp' + st.current + ' -> Rp' + st.expected + ' (estimatedUnallocated).';
   };
   W.updateById('debts', st.debtId, (r) => {
     if (typeof DebtLedger !== 'undefined' && DebtLedger && typeof DebtLedger.record === 'function') {

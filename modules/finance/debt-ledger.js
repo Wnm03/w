@@ -163,11 +163,14 @@ const DebtLedger = (function () {
     const sisa = aktif.reduce((s, m) => s + valueOf(m, secId), 0);
     const word = kind === 'piutang' ? 'piutang' : (secId === 'titipan' ? 'titipan' : (secId === 'bagihasil' ? 'bagi hasil' : 'pinjaman'));
     const lines = groupTimeline(members).map((x) => '<div style="padding:3px 0;border-bottom:1px solid var(--border)"><span style="color:var(--text2)">' + _esc(x.e.tgl || '—') + '</span> · <b>' + _esc(x.label) + '</b> · ' + eventText(x.e) + '</div>').join('');
+    // S3617: ringkasan tanggal + nominal baris yang belum lunas, di atas rincian.
+    const ringkas = aktif.slice().sort((a, b) => String(a.tanggal || '').localeCompare(String(b.tanggal || ''))).map((m) => '<div class="dl-ringkas" style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--border)"><span>' + _esc(m.tanggal || '—') + '</span><b>' + _fmt(valueOf(m, secId)) + '</b></div>').join('');
     return '<details class="dl-group u-r10 u-mb10" style="border:1px solid var(--border);background:var(--bg2)">'
       + '<summary class="u-pointer" style="padding:10px 12px;list-style:none"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center">'
       + '<div><b>' + _esc(name) + '</b> <span class="u-fs10 u-r6 u-ml4" style="background:var(--bg3);padding:1px 6px;border:1px solid var(--border)">' + members.length + '× ' + word + '</span>'
       + '<div class="u-fs12" style="color:var(--text2)">Total saat ini ' + _fmt(total) + ' · ' + aktif.length + ' aktif · ' + (members.length - aktif.length) + ' lunas · ▾ riwayat</div></div>'
       + '<div class="tx-amount' + (kind === 'piutang' ? ' green' : ' red') + '">' + _fmt(sisa) + '</div></div></summary>'
+      + (ringkas ? '<div class="u-fs12" style="padding:0 12px 8px">' + ringkas + '</div>' : '')
       + '<div style="padding:0 6px 6px">' + rowsHtml + '</div>'
       + '<div class="u-fs12" style="padding:6px 12px 10px"><div style="font-weight:600;margin-bottom:4px">Riwayat lengkap (dicatat · edit · koreksi · lunas)</div>' + lines + '</div></details>';
   }

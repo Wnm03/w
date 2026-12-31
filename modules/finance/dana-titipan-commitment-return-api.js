@@ -157,10 +157,15 @@ deleteCommitment(ownerId) {
   if (idx === -1) return false;
   const beforeCommitments = D.titipanCommitments.slice();
   D.titipanCommitments.splice(idx, 1);
+  // S3619: tanpa pokok, utang "ikuti sisa" tidak bisa diperbarui -> jadikan manual, nominal tetap.
+  const autoRows = (Array.isArray(D.debts) ? D.debts : []).filter((d) => d && d.selisihTitipan === true && String(d.autoTitipanOwnerId) === String(ownerId));
+  const beforeAuto = autoRows.map((d) => [d, d.selisihAutoLunas]);
+  autoRows.forEach((d) => { d.selisihTitipan = false; d.selisihAutoLunas = false; });
   if (typeof save === 'function') {
     const persisted = save();
     if (persisted === false) {
       D.titipanCommitments = beforeCommitments;
+      beforeAuto.forEach(([d, lunas]) => { d.selisihTitipan = true; d.selisihAutoLunas = lunas; });
       return {ok:false, code:'PERSISTENCE_FAILED'};
     }
   }

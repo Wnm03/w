@@ -112,7 +112,6 @@ test('[integrasi] _renderNow() via render(): tema "modern" — daftar owner terp
   const el = { innerHTML: '', querySelectorAll: () => [] };
   const origGetElementById = global.document && global.document.getElementById;
   ctx.DanaTitipanPortfolioPresenter._renderNow(el);
-  assert.match(el.innerHTML, /Catat\/Perbarui Pokok Dana Titipan/);
   assert.match(el.innerHTML, /Catat Pengeluaran Dana Titipan/);
   assert.match(el.innerHTML, /class="tx-tbl-wrap"><table class="tx-tbl">/);
   void origGetElementById;

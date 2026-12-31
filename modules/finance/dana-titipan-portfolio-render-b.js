@@ -251,7 +251,7 @@ const DanaTitipanCommitmentUI = {
     if (!ownerId) { if (typeof toast === 'function') toast('⚠️ Owner tidak dikenali'); return; }
     if (typeof askConfirm === 'function') {
       const ok = await askConfirm(
-        'Lepas keterikatan owner ini dari Dana Titipan?\nPokok dana titipan yang tercatat akan dihapus. Porsi kepemilikan di Investasi/Aset TIDAK ikut berubah, dan identitas pemilik ini tetap ada (bisa dipakai lagi kapan saja).',
+        'Lepas keterikatan owner ini dari Dana Titipan?\nPokok dana titipan yang tercatat akan dihapus. Porsi kepemilikan di Investasi/Aset TIDAK ikut berubah, dan identitas pemilik ini tetap ada (bisa dipakai lagi kapan saja).\nUtang sisa otomatis (jika ada) menjadi manual dengan nominal tetap.',
         { okText: 'Ya, Lepas' },
       );
       if (!ok) return;

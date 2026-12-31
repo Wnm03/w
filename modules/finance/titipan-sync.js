@@ -244,7 +244,7 @@ reconcileSelisih() {
   const result = { synced: 0 };
   if (typeof D === 'undefined' || !D || !Array.isArray(D.debts)) return result;
   const owners = new Set();
-  D.debts.forEach((d) => { if (d && d.selisihTitipan === true && d.lunas !== true && d.autoTitipanOwnerId != null && d.autoTitipanOwnerId !== '') owners.add(String(d.autoTitipanOwnerId)); });
+  D.debts.forEach((d) => { if (d && d.selisihTitipan === true && (d.lunas !== true || d.selisihAutoLunas === true) && d.autoTitipanOwnerId != null && d.autoTitipanOwnerId !== '') owners.add(String(d.autoTitipanOwnerId)); });
   if (!owners.size) return result;
   const api = (typeof DanaTitipanPortfolioAPI !== 'undefined') ? DanaTitipanPortfolioAPI : null;
   if (!api || typeof api.syncSelisihDebt !== 'function') return result;

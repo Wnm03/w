@@ -101,12 +101,20 @@ const DanaTitipanPortfolioPresenter = {
     const ok = !!o && o.allocationStatus === 'OK' && o.principalAmount !== null && o.principalAmount !== undefined;
     if (!ok) return { adj: false, align: 0, masuk: alloc, kini: cur, catatan: gain, sisa: n(o && o.estimatedUnallocated) };
     const sisa = Math.max(0, n(o.estimatedUnallocated));
-    const posGain = (o.holdings || []).reduce((a, h) => a + Math.max(0, n(h && h.gain)), 0);
-    let align = Math.min(sisa, posGain); if (align < 0.5) align = 0;
+    // S3618: pokok saja -- keuntungan tidak mengisi sisa; sisa kartu = sisa utang.
+    const align = 0;
     const masuk = alloc + align;
     let catatan = cur - masuk; if (Math.abs(catatan) < 0.5) catatan = 0;
     let sisaAkhir = sisa - align; if (sisaAkhir < 0.5) sisaAkhir = 0;
     return { adj: true, align, masuk, kini: masuk, catatan, sisa: sisaAkhir };
+  },
+
+  // S3618: satu tombol untuk utang yang mengikuti sisa (buat / nyalakan / matikan).
+  _sisaDebtBtnHtml(o) {
+    if (typeof Debt === 'undefined' || !Debt || typeof Debt.aturSisaOtomatis !== 'function') return '';
+    const on = Debt.sisaDebtRows(o.ownerId).some((d) => d.selisihTitipan === true);
+    if (!on && !(Number(o.estimatedUnallocated) >= 0.5)) return '';
+    return `<button type="button" class="btn btn-ghost btn-full btn-sm u-mb6" data-action="Debt.aturSisaOtomatis" data-args="${escapeHtml(JSON.stringify([o.ownerId]))}">${on ? '⚡ Utang sisa otomatis: aktif (ketuk untuk manual)' : '⚡ Utang ikuti sisa otomatis'}</button>`;
   },
 
   _gainCls(n) {
@@ -145,10 +153,15 @@ const DanaTitipanPortfolioPresenter = {
     }
     const pokok = Number(o.principalAmount) || 0;
     const over = Number(o.overAllocatedAmount) || 0;
-    const terpakai = (o.allocationStatus === 'OVER_ALLOCATED') ? pokok + over : pokok - this._ownerAlign(o).sisa;
+    const kembali = Number(o.returnedTotal) || 0;
+    const sisaKartu = this._ownerAlign(o).sisa;
+    const pinjam = Number(o.borrowedOutstanding) || 0;
+    const terpakai = Math.max(0, ((o.allocationStatus === 'OVER_ALLOCATED') ? pokok + over : pokok - sisaKartu) - kembali - pinjam);
     let t = 'Pokok ' + this._moneyShort(pokok) + ', terpakai ' + this._moneyShort(terpakai);
+    if (pinjam > 0) t += ', dipinjam ' + this._moneyShort(pinjam);
+    if (kembali > 0) t += ', dikembalikan ' + this._moneyShort(kembali);
     if (over > 0) t += ', kelebihan ' + this._moneyShort(over);
-    else t += ', sisa ' + this._moneyShort(Math.max(0, pokok - terpakai));
+    else t += ', sisa ' + this._moneyShort(Math.max(0, pokok - terpakai - kembali - pinjam));
     return t;
   },
 
@@ -860,6 +873,7 @@ const DanaTitipanPortfolioPresenter = {
             <button type="button" class="btn btn-ghost btn-sm" style="padding:7px 4px;font-size:10px;line-height:1.2;gap:2px;white-space:normal;text-align:center" data-action="DanaTitipanReturnUI.open" data-args="${escapeHtml(JSON.stringify([o.ownerId]))}">↩️ Catat Pengembalian</button>
             <button type="button" class="btn btn-ghost btn-sm" style="padding:7px 4px;font-size:10px;line-height:1.2;gap:2px;white-space:normal;text-align:center" data-action="DanaTitipanCommitmentUI.removeOwnerLinkage" data-args="${escapeHtml(JSON.stringify([o.ownerId]))}">🔓 Lepas Keterikatan Dana Titipan</button>
           </div>
+          ${this._sisaDebtBtnHtml(o)}
           <!-- SESI 633 (lanjutan ringan S631/S632): sejak S631 nama
           holding sudah bisa diklik LANGSUNG utk atur porsi aset yang
           SUDAH tertaut (lihat _holdingRowHtml -> openAssetPorsiDirect).
@@ -875,8 +889,8 @@ const DanaTitipanPortfolioPresenter = {
           <details class="titipan-linkasset-toggle u-mb6 u-ml10 u-fs11">
             <summary class="u-t2 u-pointer">+ Tautkan Aset Baru</summary>
             <div class="u-flex u-gap4 u-mt4">
-              <select id="titipanAssetPick_${oi}" data-owner-id="${escapeHtml(o.ownerId)}" class="fs u-flex-1" style="padding:8px 10px;font-size:11px" aria-label="Pilih Aset (lalu tap Atur Porsi Aset di sebelah kanan)" data-onchange="DanaTitipanPortfolioPresenter.onAssetPickChange" data-onchange-args='["$el"]'>${this._assetOptionsHtml()}</select>
-              <button type="button" class="btn btn-ghost btn-sm" data-action="DanaTitipanCommitmentUI.openAssetPorsi" data-args='["$el"]'>⚖️ Atur Porsi Aset</button>
+              <select id="titipanAssetPick_${oi}" data-owner-id="${escapeHtml(o.ownerId)}" class="fs u-flex-1" style="padding:8px 10px;font-size:11px" aria-label="Pilih Aset (lalu tap Tautkan di sebelah kanan)" data-onchange="DanaTitipanPortfolioPresenter.onAssetPickChange" data-onchange-args='["$el"]'>${this._assetOptionsHtml()}</select>
+              <button type="button" class="btn btn-ghost btn-sm" data-action="DanaTitipanCommitmentUI.openAssetPorsi" data-args='["$el"]'>🔗 Tautkan</button>
             </div>
           </details>
           ${this._ownerLedgerHtml(o.ownerId)}
@@ -1064,7 +1078,7 @@ const DanaTitipanPortfolioPresenter = {
     const hint = '<div class="u-fs10 u-t2 u-mt4">ℹ️ "Sudah Dialokasikan" = total Pokok yang dicatat per pemilik. "Total Teralokasi" di bawah = bagian yang sudah masuk ke instrumen.</div>';
 
     if (status === 'NOT_MIGRATED') {
-      const btn = hasPoolUI ? '<button type="button" class="btn btn-ghost btn-full btn-sm u-mt8" data-action="DanaTitipanPoolUI.openSetSaldoAwal">Set Saldo Awal Dana Titipan</button>' : '';
+      const btn = hasPoolUI ? '<button type="button" class="btn btn-ghost btn-full btn-sm u-mt8" data-action="DanaTitipanPoolUI.openSetSaldoAwal">Opsional: Set Saldo Awal Dana Masuk</button>' : '';
       return `${wrapOpen}
         <div class="titipan-pool-sentence u-fw700">${escapeHtml('Dana masuk belum diset, sudah dialokasikan ' + this._moneyShort(sudahDialokasikan))}</div>
         <details class="titipan-pool-detail u-mt4"><summary class="u-fs11 u-t2 u-pointer">Rincian angka</summary>
@@ -1072,8 +1086,7 @@ const DanaTitipanPortfolioPresenter = {
         <div class="titipan-pool-row"><span class="u-t2">💰 Dana Titipan Masuk</span><span class="u-fw700">Belum diset</span></div>
         <div class="u-fs10 u-t2 u-mt4">📋 Status: Data lama / belum dimigrasikan</div>
         ${hint}
-        </details>
-        ${btn}
+        ${btn}</details>
       </div>`;
     }
 
@@ -1439,6 +1452,10 @@ const DanaTitipanPortfolioPresenter = {
     // memfilter kartu owner apa yang dirender, konsisten dgn Aset (S667)/
     // Investasi (S662): dashboard/ringkasan tidak ikut terfilter.
     // S3119: buang ID pemilik usang dari filter tersimpan sebelum bar & predicate dipakai.
+    // S3618: tombol pokok di atas hanya bila ada pemilik tanpa kartu (kartu sudah punya "Atur Pokok").
+    const cardIds = new Set(projection.owners.map((o) => String(o.ownerId)));
+    const known = (typeof DanaTitipanPortfolioAPI.listExistingOwners === 'function') ? DanaTitipanPortfolioAPI.listExistingOwners() : null;
+    const addBtnIfNeeded = (known && known.every((o) => cardIds.has(String(o.ownerId)))) ? '' : addBtn;
     if (isFilterableView) DanaTitipanPortfolioPresenter._pruneStaleFilter(projection.owners);
     const filterBarHtml = isFilterableView ? this._renderFilterBar(projection.owners) : '';
     const filteredOwners = isFilterableView ? projection.owners.filter((o) => this._ownerMatchesFilter(o)) : projection.owners;
@@ -1449,7 +1466,7 @@ const DanaTitipanPortfolioPresenter = {
     // ("🔍 Tidak ada holding/aset yang cocok"). HANYA bisa terjadi di isFilterableView
     // (filter nonaktif di container lain -- kalau ada -- filteredOwners === projection.owners).
     if (isFilterableView && !filteredOwners.length) {
-      el.innerHTML = poolSummary + addBtn + expenseBtn + movementBtn + filterBarHtml + '<div class="u-fs11 u-t2 u-mt6">🔍 Tidak ada pemilik dana titipan yang cocok dengan filter ini.</div>';
+      el.innerHTML = poolSummary + addBtnIfNeeded + expenseBtn + movementBtn + filterBarHtml + '<div class="u-fs11 u-t2 u-mt6">🔍 Tidak ada pemilik dana titipan yang cocok dengan filter ini.</div>';
       return;
     }
 
@@ -1473,7 +1490,7 @@ const DanaTitipanPortfolioPresenter = {
     const _al = (projection.owners || []).map((o) => this._ownerAlign(o));
     const alignTotal = _al.reduce((a, x) => a + x.align, 0), masukTotal = _al.reduce((a, x) => a + x.masuk, 0), kiniTotal = _al.reduce((a, x) => a + x.kini, 0), catatanTotal = _al.reduce((a, x) => a + x.catatan, 0);
     const sisaTotal = Math.max(0, projection.totals.estimatedUnallocatedTotal - alignTotal) < 0.5 ? 0 : Math.max(0, projection.totals.estimatedUnallocatedTotal - alignTotal);
-    el.innerHTML = poolSummary + addBtn + expenseBtn + movementBtn + filterBarHtml + `
+    el.innerHTML = poolSummary + addBtnIfNeeded + expenseBtn + movementBtn + filterBarHtml + `
       <div class="u-fs11 u-t2 u-mt10 u-mb4">Dana titipan dalam investasi (per pemilik, teralokasi ke instrumen):</div>
       ${this._ownerListHtml(filteredOwners)}
       <div class="titipan-card titipan-card-hero u-mt10">
@@ -1522,10 +1539,6 @@ const DanaTitipanPortfolioPresenter = {
         <span class="u-t2">Total Estimasi Belum Teralokasi</span>
         <span class="u-fw700">${this._money(sisaTotal)}</span>
       </div>
-      ${sisaTotal > 0 ? `
-      <button type="button" class="btn btn-ghost btn-full btn-sm u-mt4" data-action="TitipanExpenseUI.open" data-args='[${Math.round(sisaTotal)}]'>📤 Catat Dana Keluar dari Sisa Belum Teralokasi</button>
-      <div class="u-fs10 u-t2 u-mt2">Buat pinjaman/utang (centang "Talangan" di form) atau transaksi biasa dari sisa dana ini — jumlah sudah terisi otomatis, bisa diubah.</div>
-      ` : ''}
       ${projection.totals.overAllocatedTotal > 0 ? `
       <div class="u-flex u-jcb u-fs11 u-mt2">
         <span class="u-t2">Total Kelebihan Alokasi</span>
