@@ -22,3 +22,8 @@ tests/s3398-tema-oled-ringan.test.js
 
 # Mode checklist Torsi dilepas (build 3616)
 tests/torsi-toggle-check-vehicle-api-s2.test.js
+
+# CVT Tuning Lab dihapus atas permintaan user (data D.cvtLab tidak dihapus)
+modules/cvt/cvt-lab.js
+tests/cvt-lab.test.js
+e2e/run-e2e-cvt.js

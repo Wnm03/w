@@ -113,6 +113,11 @@ const DashboardHubOverview = {
     const el = document.getElementById('dashHubAttentionBody');
     if (!el) return;
     const groups = this.attentionGroups();
+    // Tema Ubin: 3 yang tampil = paling mendesak (urutan domain dipertahankan utk tingkat yang sama).
+    if (document.body && document.body.getAttribute('data-theme') === 'tile') {
+      const R = { danger: 0, warn: 1, info: 2 };
+      groups.sort((a, b) => R[a.worst] - R[b.worst]);
+    }
     const total = groups.reduce((s, g) => s + g.count, 0);
     const badge = document.getElementById('dashHubAttentionBadge');
     if (badge) { badge.textContent = total ? String(total) : ''; badge.style.display = total ? '' : 'none'; }

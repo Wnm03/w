@@ -424,6 +424,11 @@ if(active&&((active.intervalKm||0)>0||(active.intervalBulan||0)>0)){
       schedule.intervalSotSource=active.source;
     }
   }
+  // "Periksa N km · Ganti M tahun": KM hanya untuk periksa, penggantian hanya menurut waktu.
+  if(mo&&km&&/^Periksa\b.*\bkm\b.*Ganti\s+\d+\s+(tahun|bulan)\s*$/i.test(String(masterPolicy&&masterPolicy.intervalLabel||''))){
+    Object.assign(schedule,{inspectKm:km,inspectMonths:null,inspectDays:null,replaceKm:null,replaceMonths:mo,replaceDays:null});
+    Object.assign(schedule.rule,{inspectKm:km,inspectMonths:null,inspectDays:null,replaceKm:null,replaceMonths:mo,replaceDays:null});
+  }
   schedule.serviceIntervalSot=active.intervalSot||null;
 }
 return schedule;

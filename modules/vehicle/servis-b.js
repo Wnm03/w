@@ -638,7 +638,7 @@ const rec=typeof recommendServiceAction==='function'&&((u&&u.status!=='aman')||l
 const recommendedAction=rec&&rec.action?rec.action:nextAction;
 const recommendationReason=rec&&rec.reason?rec.reason:'';
 const actionText=recommendedAction?((recommendedAction==='periksa'?'Periksa':recommendedAction==='bersih'?'Bersihkan':'Ganti')+(condition?' — '+condition:'')):action;
-const scheduleLabel=(u&&u.intervalHari&&u.limitingAxis==='hari')?`Setiap ${u.intervalHari} hari`:((effectiveIntervalKm!=null&&effectiveIntervalKm>0)?`Interval ${effectiveIntervalKm.toLocaleString('id-ID')} km`:'Berbasis kondisi/event');
+const scheduleLabel=(u&&u.intervalHari&&u.limitingAxis==='hari')?`Setiap ${u.intervalHari} hari`:((effectiveIntervalKm!=null&&effectiveIntervalKm>0)?`Interval ${effectiveIntervalKm.toLocaleString('id-ID')} km${getEffectiveIntervalBulan(cat,curVehicleId)>0?` / ${getEffectiveIntervalBulan(cat,curVehicleId)} bulan`:''}`:'Berbasis kondisi/event');
 const nextDueKm=u&&u.nextDueKm!=null?u.nextDueKm:null;
 const nextDueDate=u&&u.nextDueDate?u.nextDueDate:null;
 const dueLabel=nextDueKm!==null&&nextDueDate?`Berikutnya: ${nextDueKm.toLocaleString('id-ID')} km / ${fmtDateID(nextDueDate)}`:nextDueKm!==null?`Berikutnya: ${nextDueKm.toLocaleString('id-ID')} km`:nextDueDate?`Berikutnya: ${fmtDateID(nextDueDate)}`:'';

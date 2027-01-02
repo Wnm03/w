@@ -345,6 +345,7 @@ save() {
   // Refresh Fuel Intelligence Card — 100% REUSE FuelCard.render() (SUDAH
   // ADA, TASK-141), 0 logic render baru di sini.
   if (typeof FuelCard !== 'undefined') FuelCard.render();
+  if (typeof renderDashTiles === 'function') renderDashTiles();
   // Refresh Fuel Modal HANYA kalau sedang terbuka utk kendaraan yang sama
   // (FuelModal.curVehicleId, SUDAH ADA) — reuse FuelModal.open() apa
   // adanya (sudah re-render FuelAnalytics/FuelHistory di dalamnya).

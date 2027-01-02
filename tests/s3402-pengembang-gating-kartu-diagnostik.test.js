@@ -46,7 +46,7 @@ test('registry: stg-debug & stg-selftest devOnly; stg-about & stg-diagnostik-ver
   assert.equal(by('stg-selftest').devOnly, true);
   assert.ok(!by('stg-about').devOnly);
   assert.ok(!by('stg-diagnostik-versi').devOnly);
-  assert.equal(all.length, 65, 'jumlah kartu registry tidak boleh berubah');
+  assert.equal(all.length, 64, 'jumlah kartu registry tidak boleh berubah');
 });
 
 test('pencarian Hub: devOnly disembunyikan di mode biasa, muncul di mode pengembang', () => {

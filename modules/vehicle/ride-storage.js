@@ -154,6 +154,9 @@ function cloneSession(session) {
     startedAt: session.startedAt,
     endedAt: isNullish(session.endedAt) ? null : session.endedAt,
     updatedAt: session.updatedAt,
+    // opsional: hanya ikut kalau ada, supaya record lama tidak berubah bentuk
+    ...(typeof session.vehicleId === 'string' && session.vehicleId ? { vehicleId: session.vehicleId } : {}),
+    ...(session.summary && typeof session.summary === 'object' ? { summary: { ...session.summary } } : {}),
   };
 }
 

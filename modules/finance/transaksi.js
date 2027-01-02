@@ -502,6 +502,9 @@ sel.innerHTML='<option value="">— Pilih Pemilik —</option>'+owners.map(o=>'<
 // pocket tsb. 0 perubahan validasi wajib-isi (tetap HANYA wajib kalau
 // owners.length>1, lihat pemanggil _saveTxInner()).
 sel.value='';
+// Satu-satunya pemilik = Milik Sendiri: tidak ada yang perlu dipilih, field disembunyikan. Opsi tetap diisi supaya
+// editTx() masih bisa memuat & menyimpan ulang deductionOwnerId transaksi lama. Yang belum dikonfirmasi tetap tampil.
+if(!needsConfirm&&owners.length===1&&(owners[0].isSelf===true||owners[0].ownerId==='SELF'))wrap.style.display='none';
 if(status){
 if(source==='account'&&needsConfirm){
 status.style.display='block';

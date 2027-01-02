@@ -46,7 +46,6 @@ function resolveActionExists(actionPath) {
     'WorthIt.open': 'modules/finance/worthit.js',
     'SelfRewardView.open': 'modules/self-reward/self-reward-view.js',
     'GoldImport.open': 'modules/asset/aset-emas-impor.js',
-    'CvtLab.open': 'modules/cvt/cvt-lab.js',
   };
   const file = known[actionPath];
   if (!file) return false; // action baru belum didaftarkan di test ini

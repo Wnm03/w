@@ -73,6 +73,12 @@ _state: {
   summary: null,
 },
 _lastWrite: null, // promise tulis storage terakhir (trackpoint/session) — awaitable
+_segments: [], // index trackpoint awal tiap segmen (jeda tidak dihitung sebagai jarak)
+_activeMs: 0,
+_activeSince: null,
+_timer: null,
+_wakeLock: null,
+_historyToken: 0,
 
 // _nowFn — dipisah supaya test bisa override determinstic (bukan
 // Date.now() langsung dipanggil di seluruh file), pola umum dipakai utk
@@ -114,6 +120,10 @@ getState() {
 // kalau UI belum kasih pilihan kendaraan); kalau diisi, divalidasi
 // terhadap D.vehicles (0 rekaman untuk kendaraan yang tidak ada).
 start(vehicleId) {
+  // tombol Mulai tidak mengirim argumen -> pakai kendaraan yang sedang dipilih
+  if (typeof vehicleId !== 'string') {
+    vehicleId = (typeof curVehicleId !== 'undefined' && this._vehicle(curVehicleId)) ? curVehicleId : null;
+  }
   if (this._state.status === 'RECORDING' || this._state.status === 'PAUSED') {
     return { ok: false, error: { code: 'ALREADY_ACTIVE', message: 'ride lain sedang berjalan' } };
   }
@@ -129,6 +139,8 @@ start(vehicleId) {
   const rideId = this._genRideId();
   const now = this._nowFn();
   this._recorder = RideGpsRecorder.create({
+    enableHighAccuracy: true,
+    maximumAge: 0,
     onTrackpoint: (point) => this._onTrackpoint(point),
     onError: (err) => this._onRecorderError(err),
     onStateChange: () => { /* state RideUI sendiri yang jadi source of truth, bukan echo recorder */ },
@@ -152,9 +164,13 @@ start(vehicleId) {
     lastError: null,
     summary: null,
   };
+  this._segments = [0];
+  this._activeMs = 0;
+  this._activeSince = now;
+  this._startTicking();
 
   this._lastWrite = RideStorage.createRide({
-    rideId, status: 'RECORDING', startedAt: now, endedAt: null, updatedAt: now,
+    rideId, status: 'RECORDING', startedAt: now, endedAt: null, updatedAt: now, vehicleId,
   }).catch((e) => { this._state.lastError = { code: e.code || 'STORAGE_ERROR', message: e.message }; });
 
   this._toast('🚴 Rekaman perjalanan dimulai');
@@ -169,6 +185,7 @@ start(vehicleId) {
 // primary key kalau di-retry manual — bukan tanggung jawab sesi ini).
 _onTrackpoint(rawPoint) {
   if (this._state.status !== 'RECORDING') return; // trackpoint basi (race pause/stop), diabaikan
+  this._state.lastError = null; // titik masuk lagi -> pesan GPS lama dihapus
   const point = { ...rawPoint, rideId: this._state.rideId, sequence: this._state.sequence };
   this._state.sequence += 1;
   this._lastWrite = RideStorage.saveTrackpoint(point).catch((e) => {
@@ -178,7 +195,12 @@ _onTrackpoint(rawPoint) {
 },
 
 _onRecorderError(err) {
-  this._state.lastError = err;
+  const pesan = {
+    PERMISSION_DENIED: 'Izin lokasi ditolak. Aktifkan izin lokasi untuk aplikasi ini, lalu mulai lagi.',
+    POSITION_UNAVAILABLE: 'Sinyal GPS tidak tersedia. Pastikan lokasi HP aktif.',
+    TIMEOUT: 'GPS terlalu lama merespons.',
+  }[err && err.code];
+  this._state.lastError = pesan ? { ...err, message: pesan } : err;
   this.render();
 },
 
@@ -199,6 +221,9 @@ pause() {
     return result;
   }
   this._state.status = 'PAUSED';
+  this._activeMs = this._activeNow();
+  this._activeSince = null;
+  this._stopTicking();
   this._touchSession();
   this.render();
   return { ok: true };
@@ -217,6 +242,9 @@ resume() {
     return result;
   }
   this._state.status = 'RECORDING';
+  this._segments.push(this._recorder.getTrackpoints().length);
+  this._activeSince = this._nowFn();
+  this._startTicking();
   this._touchSession();
   this.render();
   return { ok: true };
@@ -236,7 +264,10 @@ stop() {
   this._recorder.stop();
   const points = this._recorder.getTrackpoints();
   const endedAt = this._nowFn();
-  const summary = this._computeSummary(points);
+  const summary = this._liveSummary(points);
+  this._activeMs = this._activeNow();
+  this._activeSince = null;
+  this._stopTicking();
 
   this._state.status = 'STOPPED';
   this._state.endedAt = endedAt;
@@ -244,7 +275,8 @@ stop() {
 
   this._lastWrite = RideStorage.updateRide({
     rideId: this._state.rideId, status: 'STOPPED', startedAt: this._state.startedAt, endedAt, updatedAt: endedAt,
-  }).catch((e) => { this._state.lastError = { code: e.code || 'STORAGE_ERROR', message: e.message }; });
+    vehicleId: this._state.vehicleId, summary,
+  }).then(() => this.renderHistory()).catch((e) => { this._state.lastError = { code: e.code || 'STORAGE_ERROR', message: e.message }; });
 
   this._toast('🏁 Rekaman perjalanan selesai');
   this.render();
@@ -272,6 +304,10 @@ discard() {
 },
 
 _resetState() {
+  this._stopTicking();
+  this._activeMs = 0;
+  this._activeSince = null;
+  this._segments = [];
   this._recorder = null;
   this._state = {
     rideId: null, vehicleId: null, status: 'IDLE', startedAt: null,
@@ -284,7 +320,7 @@ _touchSession() {
   const now = this._nowFn();
   this._lastWrite = RideStorage.updateRide({
     rideId: this._state.rideId, status: this._state.status, startedAt: this._state.startedAt,
-    endedAt: this._state.endedAt, updatedAt: now,
+    endedAt: this._state.endedAt, updatedAt: now, vehicleId: this._state.vehicleId,
   }).catch((e) => { this._state.lastError = { code: e.code || 'STORAGE_ERROR', message: e.message }; });
 },
 
@@ -321,6 +357,118 @@ _computeSummary(points) {
 // kendaraan sesi ini — selalu mengembalikan SEMUA ride recoverable lintas
 // kendaraan. Filter per-vehicleId butuh perluasan kontrak storage S524
 // (di luar scope S525, sengaja tidak dikerjakan di sini).
+// Buang titik tak akurat & goyangan GPS saat diam (< 8 m dari titik terpakai sebelumnya).
+_cleanPoints(points) {
+  const out = [];
+  points.forEach((p) => {
+    if (typeof p.accuracy === 'number' && p.accuracy > 50) return;
+    const last = out[out.length - 1];
+    if (last && RideActivityMetrics.calculateDistanceMeters([last, p]) < 8) return;
+    out.push(p);
+  });
+  return out;
+},
+
+_activeNow() {
+  return this._activeMs + (this._activeSince === null ? 0 : Math.max(0, this._nowFn() - this._activeSince));
+},
+
+// Ringkasan perjalanan: jarak per segmen (jeda tidak dihitung), durasi = waktu aktif (bukan jarak antar titik GPS).
+_liveSummary(points) {
+  const segments = this._segments.length ? this._segments : [0];
+  const base = this._computeSummary(points);
+  let km = 0;
+  segments.forEach((from, i) => {
+    km += RideActivityMetrics.calculateTotalDistanceKm(this._cleanPoints(points.slice(from, segments[i + 1])));
+  });
+  const durationSec = this._activeNow() / 1000;
+  return {
+    ...base,
+    distanceKm: km,
+    durationSec,
+    averageSpeedKmh: durationSec > 0 ? km / (durationSec / 3600) : 0,
+  };
+},
+
+_startTicking() {
+  this._stopTicking();
+  if (typeof document !== 'undefined' && typeof setInterval === 'function') {
+    this._timer = setInterval(() => this.render(), 1000);
+    if (this._timer && typeof this._timer.unref === 'function') this._timer.unref();
+  }
+  this._keepAwake();
+},
+
+_stopTicking() {
+  if (this._timer !== null) clearInterval(this._timer);
+  this._timer = null;
+  if (this._wakeLock) { this._wakeLock.release().catch(() => {}); this._wakeLock = null; }
+},
+
+// GPS di browser berhenti kalau layar mati -> tahan layar menyala selama merekam.
+_keepAwake() {
+  if (typeof navigator === 'undefined' || !navigator.wakeLock) return;
+  navigator.wakeLock.request('screen').then((lock) => {
+    if (this._state.status !== 'RECORDING') { lock.release().catch(() => {}); return; }
+    this._wakeLock = lock;
+  }).catch(() => {});
+  if (!this._visibilityBound && typeof document !== 'undefined' && document.addEventListener) {
+    this._visibilityBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && this._state.status === 'RECORDING') this._keepAwake();
+    });
+  }
+},
+
+_formatDuration(sec) {
+  const s = Math.round(sec);
+  if (s < 60) return s + ' dtk';
+  const m = Math.floor(s / 60);
+  return m < 60 ? m + ' mnt ' + (s % 60) + ' dtk' : Math.floor(m / 60) + ' jam ' + (m % 60) + ' mnt';
+},
+
+async renderHistory() {
+  const box = (typeof document !== 'undefined') ? document.getElementById('rideHistoryList') : null;
+  if (!box || typeof RideStorage === 'undefined') return;
+  const token = ++this._historyToken;
+  let rides;
+  try { rides = await RideStorage.listRides(); } catch (e) { box.textContent = 'Riwayat tidak bisa dibaca.'; return; }
+  rides = rides.filter((r) => !(r.rideId === this._state.rideId && r.status !== 'STOPPED'))
+    .sort((a, b) => b.startedAt - a.startedAt).slice(0, 20);
+  const rows = [];
+  for (const r of rides) {
+    let sum = r.summary;
+    if (!sum) {
+      try { sum = this._computeSummary(await RideStorage.getTrackpoints(r.rideId)); } catch (e) { sum = null; }
+    }
+    const v = this._vehicle(r.vehicleId);
+    const when = new Date(r.startedAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const info = (sum ? sum.distanceKm.toFixed(2) + ' km · ' + this._formatDuration(sum.durationSec) : '-') + (v ? ' · ' + v.name : '');
+    const unfinished = r.status !== 'STOPPED';
+    const btn = (action, label) => '<button type="button" class="btn btn-ghost btn-sm" style="min-height:44px" data-action="' + action + '" data-args=\'["' + escapeHtml(r.rideId) + '"]\'>' + label + '</button>';
+    rows.push('<div class="u-flex u-jcb u-aic u-gap6" style="padding:8px 0;border-top:1px solid var(--border)"><div><div class="u-fs13 u-fw700">' + escapeHtml(when) + (unfinished ? ' · belum selesai' : '') + '</div><div class="u-fs11 u-t2">' + escapeHtml(info) + '</div></div><div class="u-flex u-gap6">'
+      + (unfinished ? btn('RideUI.finishOld', 'Simpan') : '') + btn('RideUI.removeRide', 'Hapus') + '</div></div>');
+  }
+  if (token !== this._historyToken) return; // render yang lebih baru sudah jalan
+  box.innerHTML = rows.join('') || '<div class="u-fs12 u-t2">Belum ada perjalanan tersimpan.</div>';
+},
+
+async finishOld(rideId) {
+  await this.finalizeRecovered(rideId);
+  await this.renderHistory();
+},
+
+async removeRide(rideId) {
+  if (typeof confirm === 'function' && !(await this._confirm('Hapus perjalanan ini?'))) return;
+  await this.discardRecovered(rideId);
+  await this.renderHistory();
+},
+
+_confirm(msg) {
+  if (typeof askConfirm === 'function') return askConfirm(msg);
+  return Promise.resolve(confirm(msg));
+},
+
 async checkRecoverable() {
   if (typeof RideStorage === 'undefined') return [];
   try {
@@ -351,6 +499,7 @@ async finalizeRecovered(rideId) {
     const endedAt = this._nowFn();
     const updated = await RideStorage.updateRide({
       rideId, status: 'STOPPED', startedAt: ride.startedAt, endedAt, updatedAt: endedAt,
+      vehicleId: ride.vehicleId,
     });
     this._toast('🏁 Rekaman perjalanan lama diselesaikan');
     return { ok: true, summary, ride: updated };
@@ -402,16 +551,13 @@ render() {
   toggle('rideStopBtn', s.status === 'RECORDING' || s.status === 'PAUSED');
   toggle('rideDiscardBtn', s.status === 'RECORDING' || s.status === 'PAUSED');
 
-  if (s.summary) {
-    set('rideDistanceText', s.summary.distanceKm.toFixed(2) + ' km');
-    set('rideDurationText', Math.round(s.summary.durationSec) + ' dtk');
-    set('rideAvgSpeedText', s.summary.averageSpeedKmh.toFixed(1) + ' km/j');
-    set('rideMaxSpeedText', s.summary.maxSpeedKmh.toFixed(1) + ' km/j');
-  }
-
-  if (s.lastError) {
-    set('rideErrorText', s.lastError.message || String(s.lastError.code || ''));
-  }
+  const live = (s.status === 'RECORDING' || s.status === 'PAUSED') && this._recorder;
+  const sum = live ? this._liveSummary(this._recorder.getTrackpoints()) : s.summary;
+  set('rideDistanceText', (sum ? sum.distanceKm : 0).toFixed(2) + ' km');
+  set('rideDurationText', this._formatDuration(sum ? sum.durationSec : 0));
+  set('rideAvgSpeedText', (sum ? sum.averageSpeedKmh : 0).toFixed(1) + ' km/j');
+  set('rideMaxSpeedText', (sum ? sum.maxSpeedKmh : 0).toFixed(1) + ' km/j');
+  set('rideErrorText', s.lastError ? (s.lastError.message || String(s.lastError.code || '')) : '');
 },
 
 _statusLabel(status) {

@@ -336,7 +336,6 @@ const GROUP_B = [
   'modules/cross/decision-center-home.js',
   'app-bootstrap.js',
   'modules/shared/feature-icons.js',
-  'modules/cvt/cvt-lab.js',
   'modules/dashboard-hub/dashboard-hub-registry.js',
   'modules/dashboard-hub/dashboard-hub.js',
   'modules/dashboard-hub/dashboard-hub-overview.js',

@@ -570,7 +570,9 @@ if(!sel)return;
 document.getElementById('kmVal').value=getVehicleKm(sel.value)||'';
 _kmEditId=null;renderKmHistory();
 }
-function openKmModal(){
+function openKmModal(vehicleId){
+// Dari Beranda: pilih kendaraannya dulu (pilihan di dalam jendela tetap bisa diganti).
+if(typeof vehicleId==='string'&&vehicleId!==curVehicleId&&D.vehicles.some(v=>v.id===vehicleId))selectVehicle(vehicleId);
 document.getElementById('kmDate').value=typeof todayStr==='function'?todayStr():(()=>{const n=new Date();return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');})();
 document.getElementById('kmNote').value='';
 _kmEditId=null;
@@ -642,7 +644,7 @@ const _vehicleKmEvent={kind:"km",vehicleId};
 try{if(typeof AIBus!=="undefined"&&AIBus&&typeof AIBus.emit==='function')AIBus.emit("vehicle.updated",_vehicleKmEvent);}
 catch(_vehicleKmEventErr){if(typeof ServiceEventOutbox!=="undefined")ServiceEventOutbox.enqueue({type:'vehicle.updated',payload:_vehicleKmEvent});}
 {const b=document.getElementById('kmSaveBtn');if(b)b.textContent='Simpan';}
-closeModal('kmModal');renderCnTab();toast(kmSavedToastText(vehicleId,km,_kmFix.corrected,_kmIsCurrent),_kmFix.corrected.length?5000:undefined);
+closeModal('kmModal');renderCnTab();if(typeof renderDashTiles==='function')renderDashTiles();toast(kmSavedToastText(vehicleId,km,_kmFix.corrected,_kmIsCurrent),_kmFix.corrected.length?5000:undefined);
 }
 async function delVehicle(i){
 if(D.vehicles.length<=1){toast('⚠️ Minimal 1 kendaraan');return;}

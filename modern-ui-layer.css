@@ -1435,7 +1435,7 @@ html body[data-theme][data-theme] .modal .modal-pair > .fg { margin-bottom: 0; m
 html body[data-theme][data-theme] .modal .modal-pair .fl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html body[data-theme][data-theme] .modal .modal-pair input[type="date"] { padding-left: 10px; padding-right: 8px; font-size: 15px; }
 }
-html body[data-theme][data-theme] #page-dashboard-hub .dhb-ov-att-txt > span { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+html body[data-theme][data-theme]:not([data-theme="tile"]) #page-dashboard-hub .dhb-ov-att-txt > span { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 860px) {
 html body[data-theme][data-theme] #mainNav { left: 0; right: 0; background: var(--surface); border-radius: 0; border-width: 1px 0 0; }
 }
@@ -1948,7 +1948,7 @@ body .card-title .card-setting-btn{text-transform:none;letter-spacing:normal}
 #page-carnotes#page-carnotes .cn-vehicle-summary .cn-summary-metric{padding:4px 8px}
 #page-carnotes#page-carnotes .cn-vehicle-summary .cn-summary-metric-source:empty{display:none}
 #page-carnotes#page-carnotes .cn-vehicle-summary .cn-summary-action{min-height:44px}
-body[data-theme="tile"] #dashHubTiles#dashHubTiles>.dt-qa.dt-qa{grid-column:1/-1;margin:0;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px}
+body[data-theme="tile"] #dashHubTiles#dashHubTiles>.dt-qa.dt-qa{grid-column:1/-1;margin:0;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}
 body[data-theme="tile"] .dt-qa>.dashhub-qa-btn{min-width:0;width:auto;padding-inline:2px}
 body[data-theme="tile"] .dt-qa .dashhub-qa-label{white-space:normal;text-align:center;max-width:100%}
 @media(max-width:340px){body[data-theme="tile"] #dashHubTiles .dt-tile{padding:12px 10px}body[data-theme="tile"] #dashHubTiles .dt-tile .dt-big{font-size:16px}}

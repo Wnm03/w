@@ -12486,3 +12486,40 @@ Kripto (CoinGecko) & Emas (spot XAU × kurs IDR) opt-in per holding via `h.autoP
 
 ## Sesi S3402 — Alat pengembang disembunyikan di Pengaturan > Diagnostik (build 3499)
 Kartu Debug Console + Tes Otomatis + Tes Navigasi + Tes Buka/Tutup Modal (`data-dev-tool="1"` di index.html) hanya tampil bila `isDevMode()` (SOT yang sudah ada: `?dev=1`, `localStorage kw_dev=1`, file://, localhost); `renderSettings()` yang menyembunyikan. Pintu masuk dari HP: ketuk baris "Versi build" (Tentang Aplikasi) 7x dalam jeda ≤2 dtk → `kw_dev=1` (`tapBuildVersionForDev()` di debug-console.js); 7x lagi mematikan. Registry: `stg-debug` & `stg-selftest` ditandai `devOnly:true` dan disaring di `dashHubSearchFeatures()`; jumlah entri registry tetap 64. Log Error, Cek Kesehatan Data, Ukuran File, Dashboard Hub, Tentang Aplikasi (termasuk `stg-diagnostik-versi`) TETAP tampil. 10 tes baru `tests/s3402-pengembang-gating-kartu-diagnostik.test.js`; full suite 11966 lulus / 0 gagal / 4 dilewati; Chromium nyata (host non-localhost, 390x844): kartu dev tersembunyi, 6 ketukan tidak berefek, ke-7 menampilkan, 7 lagi menyembunyikan, pencarian "debug" kosong, 0 pageerror. Lint & release gate penuh tidak dijalankan (sandbox tanpa jaringan). Sisa rencana pembersihan: sembunyikan kartu bermodul kosong (Dana Pendidikan, Pengingat, AI chat) — butuh keputusan jalur "buat data pertama" dulu.
+
+## Sesi 2027-01-02 — field "Pemilik Sumber Potongan" disembunyikan bila hanya Milik Sendiri
+- Target: form Tambah Transaksi; akun Cash (1 pemilik = diri sendiri) menampilkan field yang tidak perlu.
+- File: modules/finance/transaksi.js (updateTxDeductionOwnerVisibility), tests/tx-deduction-owner-self-only-hidden.test.js + hasil build v3686.
+- Hasil test: 12548 tes, 12534 lulus, 9 skip; 4 gagal yang juga gagal di baseline (S2511 bundle freshness, R12 #81, app.css, omzet UMKM).
+- Build: node scripts/build.js --require-minify (esbuild 0.28.2; package.json mensyaratkan 0.24.0).
+- Lint & release gate: TIDAK dijalankan.
+- Known issue: akun tanpa owners[] (belum "Jadikan permanen") masih menampilkan field; teks "lebih dari 1 pemilik" masih muncul utk akun 1 pemilik non-SELF.
+
+## Sesi 2027-01-02 (2) — hapus CVT Tuning Lab, perbaiki tab Mobil > Jalan (v3688)
+- CVT: modul, test, e2e, kartu Hub dihapus (DELETE-FILES.txt). D.cvtLab tetap di data/backup. Kategori "Servis CVT" tidak disentuh.
+- Jalan: GPS akurasi tinggi; jarak/durasi tampil live; filter goyangan (<8 m) & akurasi >50 m; jeda tidak dihitung; kendaraan + ringkasan tersimpan; kartu Riwayat (hapus / simpan yang belum selesai); layar ditahan menyala.
+- Test: 12528 tes, 12515 lulus, 9 skip, 4 gagal yang juga gagal di baseline. Pin GROUP_B 364->363, jumlah kartu Hub 65->64.
+- Build: build.js --require-minify (esbuild 0.28.2). Lint & release gate TIDAK dijalankan.
+- Known issue: data perjalanan di IndexedDB terpisah, belum ikut backup; odometer tidak otomatis bertambah.
+
+## Sesi 2027-01-02 (3) — peringatan "Saldo kurang" di kartu tagihan Beranda (v3689)
+- modules/shared/format-tema.js renderDashTiles (tema tile & ringan saja): selisih tagihan terdekat - totalSaldoAkun(), hanya bila jatuh tempo <= 7 hari / lewat. Test: tests/dash-tiles-saldo-kurang.test.js.
+- Lint & release gate TIDAK dijalankan.
+
+## Sesi 2027-01-02 (4) — Beranda ubin disusun ulang (v3691)
+- renderDashTiles (modules/shared/format-tema.js): tagihan, saldo + masuk/keluar, kekayaan bersih (Kekayaan.currentNetWorth) + Dana Darurat, Perlu Perhatian (node #dashHubAttentionWrap dipindah; dikembalikan di tema lain), Shop (ProfitEngine), Mobil (VehiclePriorityScoring), pintasan Riwayat/AI/Uang Titipan. Bulan ini kosong -> bulan lalu berlabel.
+- Disembunyikan dari Beranda (fitur tetap ada): kotak Tagihan, kotak Aset, pintasan Transaksi, kolom Cari fitur.
+- Perlu Perhatian: tema tile diurutkan menurut tingkat mendesak, teks tidak dipotong. Kalimat "bobot maksimal" di financial-health-score-api.js diganti "(nilai X dari 100)".
+- Test: 12533 tes, 12520 lulus, 9 skip, 4 gagal yang sudah ada (R12 #81, S2511, app.css 6 sumber, omzet UMKM). Uji browser 390px dengan backup 30 Des: tanpa error konsol.
+- Lint & release gate TIDAK dijalankan.
+
+## Sesi 2027-01-02 (5) — aksi langsung dari Beranda (v3693)
+- Kartu tagihan: tombol Bayar per tagihan (markBillPaid, dialog konfirmasi tetap ada).
+- Di bawah kotak Mobil: "Catat servis" (markSparepartServiced, kini menerima vehicleId opsional) atau "Perbarui pajak" (openVehTaxModal).
+- "Tunda" pengingat TIDAK dibuat: belum ada penyimpanan tunda untuk pengingat umum (hanya paket servis).
+- Lint & release gate TIDAK dijalankan.
+
+## Sesi 2027-01-02 (6) — KM & bar bensin di Beranda (v3695)
+- renderDashTiles: satu baris per kendaraan milik sendiri (VehicleReminder._vehicles): KM, bar bensin (FuelCard._gaugeHtml, tap = koreksi), tombol Update KM (openKmModal(vehicleId)).
+- saveKm dan simpan koreksi bensin kini memanggil renderDashTiles.
+- Lint & release gate TIDAK dijalankan.

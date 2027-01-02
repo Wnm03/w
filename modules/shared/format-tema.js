@@ -268,31 +268,83 @@ if(typeof renderDashTiles==='function')renderDashTiles();
 // gagal (tema tetap harus keterapkan biar app tetap kepakai).
 try{localStorage.setItem('kw_theme_cache',t);}catch(e){void e;}
 }
-// Beranda ubin untuk tema Ubin (hitam).
+// Beranda ubin untuk tema Ubin (hitam). Semua angka dibaca dari fungsi yang sudah ada (murni tampilan).
 function renderDashTiles(){
 const el=document.getElementById('dashHubTiles');
-if(!el||typeof D==='undefined'||!D||!/^(tile|ringan)$/.test(document.body.getAttribute('data-theme')))return;
+if(!el||typeof D==='undefined'||!D)return;
+// Kartu "Perlu Perhatian" yang sudah ada dipindah ke tengah ubin; tema lain: kembalikan ke tempat asalnya.
+const att=document.getElementById('dashHubAttentionWrap');
+if(!/^(tile|ringan)$/.test(document.body.getAttribute('data-theme'))){if(att&&att.parentNode===el){att.style.marginBottom='';document.getElementById('dashHubQuickActions').after(att);}return;}
 const list=a=>Array.isArray(a)?a:[];
+const coba=fn=>{try{return fn();}catch(e){console.error('renderDashTiles:',e);return null;}};
 const tgl=s=>s?new Date(String(s).slice(0,10)+'T00:00:00').toLocaleDateString('id-ID',{day:'numeric',month:'short'}):'-';
-const last=a=>list(a).map(x=>String(x.date||'')).sort().pop();
 const rp=n=>escapeHtml((n<0?'-':'')+'Rp '+fmt(Math.abs(n)).replace(/^-?\s*Rp\s*/,''));
 const saldo=totalSaldoAkun();
-const bills=list(D.bills),total=bills.reduce((s,b)=>s+(Number(b.amount)||0),0);
+const bills=list(D.bills);
 const due=bills.map(b=>String(b.nextDue||'')).filter(Boolean).sort()[0];
 const near=bills.filter(b=>b.nextDue===due),nearSum=near.reduce((s,b)=>s+(Number(b.amount)||0),0);
 const dd=getDanaDaruratStatus();
-const tile=(page,label,big,sub)=>'<button type="button" class="dt-tile" data-action="showPage" data-args=\'["'+page+'"]\'><span class="dt-label">'+label+'</span><span class="dt-big">'+big+'</span><span class="dt-sub">'+sub+'</span></button>';
-// Ubin: arus uang bulan ini (hitungan sama dgn ringkasan Beranda) + salinan tombol cepat.
-const ubin=document.body.getAttribute('data-theme')==='tile';
-const bln=ubin&&typeof _dashHubMonthTxShared==='function'?_dashHubMonthTxShared():null;
-const arus=bln?'<br><span class="green">Masuk '+rp(bln.inc)+'</span><br><span class="red">Keluar '+rp(bln.exp)+'</span>':'';
-const qa=ubin?document.getElementById('dashHubQuickActions'):null;
-const cepat=qa?'<div class="dashhub-qa-row dt-qa">'+qa.innerHTML+'</div>':'';
-el.innerHTML=(due?'<button type="button" class="dt-due" data-action="showPage" data-args=\'["keuangan"]\'><span class="dt-sub">Perlu dibayar '+escapeHtml(tgl(due))+'</span><span class="dt-big">'+near.length+' tagihan, '+rp(nearSum)+'</span></button>':'')
-+tile('keuangan','Keuangan',rp(saldo),'saldo semua akun'+arus)
-+tile('shop','Shop',list(D.cobek).length+' penjualan','terakhir '+escapeHtml(tgl(last(D.cobek))))
-+tile('aset','Aset',list(D.investments).length+' investasi',list(D.debts).length+' utang, '+list(D.piutang).length+' piutang')
-+tile('carnotes','Mobil',list(D.vehicles).length+' kendaraan','BBM terakhir '+escapeHtml(tgl(last(D.bbmLogs))))
-+tile('keuangan','Tagihan',bills.length+' aktif',rp(total))
-+tile('keuangan','Dana Darurat',dd.pct==null?'Belum ada':dd.pct+'%',dd.ada?rp(dd.saved)+' dari '+rp(dd.target):'atur target')+cepat;
+// Peringatan saldo: hanya utk tagihan yg sudah lewat atau jatuh tempo <= 7 hari (yg lebih jauh masih bisa terisi pemasukan).
+const batas=new Date();batas.setDate(batas.getDate()+7);
+const batasStr=batas.getFullYear()+'-'+String(batas.getMonth()+1).padStart(2,'0')+'-'+String(batas.getDate()).padStart(2,'0');
+const kurang=due&&due.slice(0,10)<=batasStr?Math.round(nearSum-saldo):0;
+const kurangHtml=kurang>0?'<span class="dt-sub red">Saldo kurang '+rp(kurang)+'</span>':'';
+const tile=(page,label,big,sub,lebar,id)=>'<button type="button" class="dt-tile"'+(lebar?' style="grid-column:1/-1"':'')+(id?' data-dt="'+id+'"':'')+' data-action="showPage" data-args=\'["'+page+'"]\'><span class="dt-label">'+label+'</span><span class="dt-big">'+big+'</span><span class="dt-sub">'+sub+'</span></button>';
+// Bulan ini masih kosong -> pakai bulan lalu, dengan label nama bulannya.
+const now=new Date(),lalu=new Date(now.getFullYear(),now.getMonth()-1,1);
+const namaBln=d=>d.toLocaleDateString('id-ID',{month:'long'});
+const label=mundur=>mundur?'Bulan lalu ('+namaBln(lalu)+')':'Bulan ini ('+namaBln(now)+')';
+// Arus uang: sumber yang sama dgn Pusat Pantau (_monthTx).
+const arus=coba(()=>{
+if(typeof DashboardHubOverview==='undefined')return '';
+const ada=x=>x&&(x.count||x.inc||x.exp);
+let x=DashboardHubOverview._monthTx(0),mundur=false;
+if(!ada(x)){const p=DashboardHubOverview._monthTx(-1);if(ada(p)){x=p;mundur=true;}}
+return '<br>'+escapeHtml(label(mundur))+'<br><span class="green">Masuk '+rp(x.inc)+'</span><br><span class="red">Keluar '+rp(x.exp)+'</span>';})||'';
+// Kekayaan bersih: SSOT yang sama dgn Uang > Ringkasan.
+const kb=coba(()=>typeof Kekayaan!=='undefined'?Kekayaan.currentNetWorth():null);
+// Shop: omzet & untung transaksi milik sendiri (ProfitEngine), fallback bulan lalu.
+const shop=coba(()=>{
+if(typeof ProfitEngine==='undefined'||typeof ShopBusinessEnginePresenter==='undefined')return null;
+const sendiri=ShopBusinessEnginePresenter._selfFilter();
+const bulan=d=>list(D.cobek).filter(t=>{const x=new Date(t.date);return x.getMonth()===d.getMonth()&&x.getFullYear()===d.getFullYear();}).filter(sendiri);
+let c=bulan(now),mundur=false;
+if(!c.length){const p=bulan(lalu);if(p.length){c=p;mundur=true;}}
+if(!c.length)return {big:'Belum ada penjualan',sub:'bulan ini dan bulan lalu'};
+const r=ProfitEngine.summarize(c);
+return {big:rp(r.omzet),sub:escapeHtml(label(mundur))+', '+r.trip+' penjualan, untung '+rp(r.untung)};})||{big:'-',sub:''};
+// Mobil: satu servis/pajak paling mendesak, urutan dari VehiclePriorityScoring yang sudah ada.
+const mobil=coba(()=>{
+if(typeof VehicleRecommendationEngine==='undefined'||typeof VehiclePriorityScoring==='undefined')return null;
+const adaData=typeof _dhoHasVehicleData!=='function'||_dhoHasVehicleData();
+return VehiclePriorityScoring.rank(VehicleRecommendationEngine.recommendations()).find(r=>r.type==='tax'||(r.type==='service'&&adaData))||false;});
+const mobilBig=mobil?(mobil.severity==='overdue'?'<span class="red">Sudah lewat</span>':'Segera'):(list(D.vehicles).length?'Aman':'Belum ada');
+const mobilSub=mobil?escapeHtml(mobil.message):(list(D.vehicles).length?'tidak ada servis atau pajak yang mendesak':'tambah kendaraan');
+// Pintasan: salinan tombol cepat, tanpa Transaksi (dobel dgn tombol +) dan Cari Fitur (dobel dgn ikon cari).
+const qa=document.getElementById('dashHubQuickActions');
+const cepat=qa?'<div class="dashhub-qa-row dt-qa">'+qa.innerHTML.replace(/<button[^>]*data-action="dashHubQa(TambahTransaksi|FocusSearch)"[\s\S]*?<\/button>/g,'')+'</div>':'';
+// Tombol Bayar per tagihan = markBillPaid() yang sama dgn halaman Tagihan (ada dialog konfirmasi).
+const aksi=(fn,args,teks)=>'<button type="button" class="btn btn-ghost btn-sm btn-full" style="grid-column:1/-1" data-action="'+fn+'" data-args="'+escapeHtml(JSON.stringify(args))+'">'+teks+'</button>';
+const bayar=near.filter(b=>b.id).map(b=>aksi('markBillPaid',[b.id],'Bayar '+escapeHtml(b.name||'tagihan')+', '+rp(Number(b.amount)||0))).join('');
+// Servis/pajak teratas bisa langsung dicatat lewat form yang sudah ada.
+const catat=coba(()=>{
+if(!mobil)return '';
+if(mobil.type==='tax')return aksi('openVehTaxModal',[mobil.vehicleId],'Sudah dibayar? Perbarui pajak');
+const r=VehicleReminder.serviceReminders(mobil.vehicleId).find(x=>x.message===mobil.message);
+return r&&r.categoryId?aksi('markSparepartServiced',[r.categoryId,'ganti',mobil.vehicleId],'Sudah dikerjakan? Catat servis'):'';})||'';
+// Per kendaraan milik sendiri: KM, bar bensin (komponen FuelCard yang sama dgn halaman Mobil), tombol Update KM.
+const motor=coba(()=>{
+if(typeof VehicleReminder==='undefined'||typeof VehicleReminder._vehicles!=='function'||typeof getVehicleKm!=='function')return '';
+if(typeof FuelCard!=='undefined')FuelCard._installGaugeDelegation();
+return VehicleReminder._vehicles().map(v=>{
+const km=getVehicleKm(v.id),bar=(typeof FuelCard!=='undefined'&&coba(()=>FuelCard._gaugeHtml(v.id)))||'';
+return '<div class="dt-tile" style="grid-column:1/-1;min-height:0;align-items:stretch"><span class="dt-label">'+escapeHtml((v.emoji?v.emoji+' ':'')+v.name)+'</span><span class="dt-big">'+(km?Number(km).toLocaleString('id-ID')+' km':'KM belum diisi')+'</span>'+(bar?'<span class="dt-sub">Bensin (perkiraan)</span>'+bar:'<span class="dt-sub">Bar bensin belum ada: atur tangki di halaman Mobil</span>')+aksi('openKmModal',[v.id],'Update KM '+escapeHtml(v.name))+'</div>';}).join('');})||'';
+el.innerHTML=(due?'<div class="dt-due"><button type="button" style="background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left" data-action="showPage" data-args=\'["keuangan"]\'><span class="dt-sub">Perlu dibayar '+escapeHtml(tgl(due))+'</span><br><span class="dt-big">'+near.length+' tagihan, '+rp(nearSum)+'</span></button>'+kurangHtml+bayar+'</div>':'')
++tile('keuangan','Saldo',rp(saldo),'saldo semua akun'+arus,true)
++tile('keuangan','Kekayaan Bersih',kb==null?'-':rp(kb),'semua aset dikurangi utang')
++tile('keuangan','Dana Darurat',dd.pct==null?'Belum ada':dd.pct+'%',dd.ada?rp(dd.saved)+' dari '+rp(dd.target):'atur target')
++tile('shop','Shop',shop.big,shop.sub,true,'shop')
++tile('carnotes','Mobil',mobilBig,mobilSub,true)+catat+motor+cepat;
+const shopEl=att&&el.querySelector?el.querySelector('[data-dt="shop"]'):null;
+if(shopEl){el.insertBefore(att,shopEl);att.style.gridColumn='1/-1';att.style.minWidth='0';att.style.marginBottom='0';att.classList.remove('u-dnone');}
 }

@@ -547,7 +547,9 @@ function delServis(id){return Servis.del(id);}
 // markSparepartServiced/getLastServiceKmForCat -- actionType/actionTypeFilter/
 // forReminder FITUR BARU (opsional, thru-pass; lihat Servis.markServiced()/
 // Servis.getLastServiceKmForCat() di car-notes.js utk dokumentasi lengkap).
-async function markSparepartServiced(catId,actionType){
+async function markSparepartServiced(catId,actionType,vehicleId){
+// Dipanggil dari Beranda: pindah ke kendaraan pemilik pengingat dulu, form servis memakai kendaraan aktif.
+if(vehicleId&&vehicleId!==curVehicleId)selectVehicle(vehicleId);
 // S2057: seluruh aksi Reminder UI masuk ke Form Servis canonical. markServiced()
 // tetap dipertahankan untuk internal batch/compatibility callers, tetapi bukan
 // lagi jalur UI yang membuat log Reminder langsung di luar Form/SOT.

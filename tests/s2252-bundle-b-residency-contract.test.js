@@ -29,8 +29,8 @@ test('S2252 GROUP_B residency manifest is complete and measurable', () => {
   // S3441: +1 modules/ai/ai-read-tools-extra2.js (alat baca gelombang 2); 359 -> 360.
   // S3571: +1 modules/ai/ai-web-search.js (pencarian web ChatGPT/Groq/OpenRouter); 360 -> 361.
   // S3572b: +1 modules/ai/chat-action-undo.js (tombol Batalkan aksi chat); 361 -> 362.
-  // S3578: +1 modules/ai/ai-read-tools-extra3.js (alat baca perbandingan bulan); 362 -> 364.
-  assert.equal(files.length, 364, 'GROUP_B count changed; refresh Bundle-B residency audit before changing residency');
+  // S3578: +1 modules/ai/ai-read-tools-extra3.js (alat baca perbandingan bulan); 362 -> 363.
+  assert.equal(files.length, 363, 'GROUP_B count changed; refresh Bundle-B residency audit before changing residency');
   const missing = files.filter(f => !fs.existsSync(path.join(root, f)));
   assert.deepEqual(missing, [], 'GROUP_B source missing');
   const bytes = files.reduce((n, f) => n + fs.statSync(path.join(root, f)).size, 0);
@@ -51,7 +51,7 @@ test('S2252 GROUP_B residency manifest is complete and measurable', () => {
   // S2410: fleet provisioning shares the per-run catalog cache with service-state reads; refresh measured payload.
   // S2601: FinanceAllocationAPI is a read-only orchestration layer after its existing API dependencies; measured GROUP_B count +1.
   // S3007: purchase-compare-engine.js and purchase-compare-ui.js are additive Shop quote-comparison sources.
-  // S2918: km-lowering-correction.js (koreksi KM turun, BUG-038) is an additive Vehicle source; measured GROUP_B count 364 -> 365.
+  // S2918: km-lowering-correction.js (koreksi KM turun, BUG-038) is an additive Vehicle source; measured GROUP_B count 363 -> 365.
   // S2925: purchase-reassign-engine.js + purchase-reassign-ui.js (ralat produk pada catatan pembelian) are additive Shop sources; GROUP_B count 365 -> 367.
   // S3114: polis-proteksi.js (data polis resmi + modal Polis & Proteksi, additive Finance source); GROUP_B count 367 -> 368.
   // S3116: investasi-price-feed.js + investasi-price-view.js (harga investasi otomatis, additive Asset sources); GROUP_B count 368 -> 370.
